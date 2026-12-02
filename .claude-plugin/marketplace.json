@@ -1,0 +1,5 @@
+{
+  "name": "local-mods",
+  "owner": { "name": "esat" },
+  "plugins": [{ "name": "clawd", "source": "./" }]
+}
