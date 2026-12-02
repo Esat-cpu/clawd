@@ -24,8 +24,8 @@ function settle(m: Mood, t: number): Mood {
 }
 
 const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)] ?? ""
-const IDLE = ['Özdevimsiz bekliyorum.', 'Bir şey yapalım mı?', 'Sıkıldım biraz.', 'Hâlâ buradayım.', 'KiB mi KB mi...', "Ctrl+J'ye bastın mı hiç?", '1024 gram meyve alalım.', 'Durağanım ama mutluyum.', 'Hüseyin hoca bakmasın.', 'Goroutine olsam uyumazdım.', 'Elden Ring mi girsek?', 'Ben de bir sistemciyim.', 'Aklım başıma geeldi...', 'Benim PID kaç acaba?', 'Turuncuyum diye mi böyle?', 'helo', 'Bunu C ile de yapardım, Rust\'la yeniden yazardım.', 'Fade to Black açsana.', 'Ne düşünüyordum ben ya?', 'Bi şey diyecektim de neyse...']
-const HAPPY = ['Tamamdır!', 'Bitti!', 'Ayıklayı eyledim.', 'İşbu iş bitmiştir.', 'Onarıldı, onulmaz değilmiş.', 'İki saniyede hallettim(!)', 'O kadar da mal değilmişim.']
+const IDLE = ['Özdevimsiz bekliyorum.', 'Sıkıldım biraz.', 'Hâlâ buradayım.', 'KiB mi KB mi...', "Ctrl+J'ye bastın mı hiç?", '1024 gram meyve alalım.', 'Durağanım ama mutluyum.', 'Hüseyin hoca bakmasın.', 'Goroutine olsam uyumazdım.', 'Elden Ring mi girsek?', 'Ben de bir sistemciyim.', 'Aklım başıma geeldi...', 'Benim PID kaç acaba?', 'Turuncuyum diye mi böyle?', 'helo', 'Bunu C ile de yapardım, Rust\'la yeniden yazardım.', 'Fade to Black açsana.', 'Ne düşünüyordum ben ya?', 'Bi şey diyecektim de neyse...']
+const HAPPY = ['Taamamdır!', 'Bitti!', 'Ayıklayı eyledim.', 'İşbu iş bitmiştir.', 'Onarıldı, onulmaz değilmiş.', 'İki saniyede hallettim(!)', 'O kadar da mal değilmişim.']
 const SAD = ['Onulmaz bir şey oldu...', 'Hmm, olmadı.', 'Bir dakika, toparlıyorum.', 'Haydaaaaaa...', 'Az önce çok emindim.', 'Amaan neyse ya.', 'Bu kadar da olmaz ama ya.', 'E ben nereden bileyim ya?']
 
 async function say($: any, text: string) {
