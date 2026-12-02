@@ -18,8 +18,6 @@ Terminalden:
 claude plugin install clawd --marketplace Esat-cpu/clawd
 ```
 
-Depo özel olduğu için kurabilmek için depoya erişimin olması ve bilgisayarında github.com için bir git kimlik bilgisinin (SSH anahtarı ya da `gh auth login` sonrası `gh auth setup-git`) ayarlı olması gerekir.
-
 ## Kullanım
 
 - `/clawd`: Clawd'u gizler ya da geri getirir.
