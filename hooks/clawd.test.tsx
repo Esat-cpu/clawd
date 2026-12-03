@@ -12,7 +12,7 @@ const BAK = '/home/me/.claude/clawd-quotes.txt.bak'
 
 // A fake file system (path -> text) and environment
 function disk(on: any, files: Record<string, string>, toasts: string[], env: Record<string, string>, deny: string[]) {
-  mock.env(on, { HOME: '/home/me', ...env })
+  mock.env(on, 'USERPROFILE' in env ? env : { HOME: '/home/me', ...env })
   on('fs.read', (_: any, e: any) => {
     if (!(e.path in files)) throw new Error('ENOENT')
     return { value: files[e.path] }
@@ -238,4 +238,13 @@ test('at night [night] quotes come now and then', async ($, on) => {
   }
   expect(said.some(x => /Yat artık la/.test(x))).toBe(true)
   expect(said.some(x => /Günaydın/.test(x))).toBe(false)
+})
+
+test('Windows: no HOME, the file goes under USERPROFILE', async ($, on) => {
+  const files: Record<string, string> = {}
+  await start($, on, { files, env: { USERPROFILE: 'C:\\Users\\me\\', LANG: 'en_US.UTF-8' } })
+  // (tests run on Linux, where the engine reads a C:\\ path as relative and puts a folder before it)
+  const written = Object.keys(files)
+  expect(written.length).toBe(1)
+  expect(written[0]!.endsWith('C:\\Users\\me/.claude/clawd-quotes.txt')).toBe(true)
 })

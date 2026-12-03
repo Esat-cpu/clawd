@@ -15,8 +15,11 @@ export async function detectLang($: any): Promise<Lang> {
     await $.env.get('LC_MESSAGES').catch(none),
     await $.env.get('LANG').catch(none),
   ]
-  const value = values.map(v => (v ?? '').trim()).find(v => v !== '')
-  if (value === undefined) return 'en'
+  let value = values.map(v => (v ?? '').trim()).find(v => v !== '')
+  if (value === undefined) {
+    // Windows usually sets none of these; ask the runtime for the system's locale
+    try { value = Intl.DateTimeFormat().resolvedOptions().locale } catch { return 'en' }
+  }
   return value.split(':')[0]!.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 }
 

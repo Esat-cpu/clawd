@@ -80,7 +80,12 @@ let status: Parsed | null = null
 let file = ''
 
 async function quotesFile($: any): Promise<string> {
-  if (!file) file = `${(await $.env.get('HOME')) ?? ''}/.claude/${FILE_NAME}`
+  if (file) return file
+  // Windows usually has no HOME; the home folder is USERPROFILE there
+  const none = () => undefined
+  const home = ((await $.env.get('HOME').catch(none)) ?? '').trim()
+    || ((await $.env.get('USERPROFILE').catch(none)) ?? '').trim()
+  file = `${home.replace(/[\\/]+$/, '')}/.claude/${FILE_NAME}`
   return file
 }
 
