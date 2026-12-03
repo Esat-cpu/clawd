@@ -8,7 +8,7 @@ Claude Code için küçük bir maskot modu. Claude Code'un turuncu piksel yarat�
 
 - **Uyur:** 25 dakika boyunca hiçbir şey yazmazsan gözlerini kapatıp uyur. Tek bir tuşa basınca uyanır.
 - **Saati bilir:** gece geç saatte yatmanı söyler, sabah da günde bir kez günaydın der.
-- **Claude'un ne yaptığını gösterir:** Claude komut çalıştırırken klavyede yazar, dosya düzenlerken kâğıda kalemle yazar.
+- **Claude'un ne yaptığını gösterir:** Claude komut çalıştırırken klavyede yazar, dosya düzenlerken kalemle yazar, dosya okurken o da okur, web'de ararken etrafa bakınır.
 - **Senin dilini konuşur:** sistemin Türkçeyse Türkçe, değilse İngilizce.
 - **Senin elinde:** ne söyleyeceği, ne sıklıkla konuşacağı, ne zaman uyuyacağı: hepsi düzenleyebileceğin tek bir düz metin dosyasında durur.
 
@@ -94,7 +94,7 @@ timezone = system        # ya da Europe/Istanbul gibi bir saat dilimi
 | `night` | `[night]` laflarının saatleri. `off`: hiç. |
 | `morning` | Günde bir kezlik `[morning]` lafının saatleri. `off`: hiç. |
 | `night-share` | Gece saatlerinde boşta laflarının ne kadarının `[night]`'tan geleceği (`%50` diye de yazılır). |
-| `poses` | Claude komut çalıştırırken klavye, dosya düzenlerken kalem. |
+| `poses` | Claude çalışırken Clawd'un yaptıkları: klavye, kalem, okuma, arama. |
 | `timezone` | Clawd'un baktığı saat. `system` bilgisayarınki; Claude Code başka yerdeki bir sunucuda çalışıyorsa saat dilimini yaz. |
 
 Süreler `30s`, `25m` ya da `1h` gibi yazılır (`sn`, `dk`, `sa` da olur). `off` yerine `kapalı`, `on` yerine `açık` da yazabilirsin. Değiştirdikten sonra `/clawd laflar` yaz. Clawd'un anlamadığı bir ayar, bozuk bir laf gibi satırıyla birlikte bildirilir.

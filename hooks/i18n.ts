@@ -217,7 +217,7 @@ night = 00:00-06:00
 morning = 06:00-12:00
 # How many of the idle quotes come from [night] at night
 night-share = 50%
-# Keyboard and pen while Claude runs commands and edits files: on or off
+# What Clawd does while Claude works (typing, writing, reading, searching): on or off
 poses = on
 # The clock Clawd goes by: system (this computer's), or a zone like America/New_York
 timezone = system
@@ -313,7 +313,7 @@ night = 00:00-06:00
 morning = 06:00-12:00
 # Gece saatlerinde boşta laflarının ne kadarı [night]'tan gelsin
 night-share = 50%
-# Claude komut çalıştırırken klavye, dosya düzenlerken kalem: on ya da off
+# Claude çalışırken Clawd'un pozları (klavye, kalem, okuma, arama): on ya da off
 poses = on
 # Clawd'un baktığı saat: system (bu bilgisayarınki) ya da Europe/Istanbul gibi bir saat dilimi
 timezone = system

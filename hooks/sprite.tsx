@@ -16,13 +16,25 @@ let posing = false
 // Bash: a grey keyboard instead of legs, arms hitting the keys in turn
 const TYPING_BODY = ['▗▜█████▛▘', '▝▜█████▛▖']
 const KEYBOARD = '▀▀▀▀▀▀▀'
+// Read: the eyes drop half a row, into the top of the body row, and sweep left to right
+// like reading lines, over grey paper. Each eye keeps its size: a quadrant hole.
+const READ_TOOLS = ['Read']
+const READ_FACE = ' ▐█████▌ '
+const READ_BODY = { left: '▝▜▟██▙█▛▘', center: '▝▜▙███▟▛▘', right: '▝▜█▟██▙▛▘' }
+const READ_SEQ = ['left', 'center', 'right', 'right'] as const
+const READ_PAPER = ' ▔▔▔▔▔▔▔ ' // right under the body, close to the eyes
+// WebSearch/WebFetch: the eyes rise to the top half of the face row, the same size as
+// usual, and look left and right (one look every 250 ms, a full turn in half a second)
+const SEARCH_TOOLS = ['WebSearch', 'WebFetch']
+const SEARCH_FACE = { left: ' ▐▟██▙█▌ ', right: ' ▐█▟██▙▌ ' }
+const POSE_TOOLS = ['Bash', ...WRITING_TOOLS, ...READ_TOOLS, ...SEARCH_TOOLS]
 // idle sequence: -1 blink, 2 look left, 3 look right, 0 normal
 const IDLE_SEQ = [0, 0, 0, 0, 2, 2, 0, 0, -1, 0, 0, 3, 3, 0, 0, 0]
 
 const Sprite: ClientModule<Props, number> = (p, surface) => {
   // The fine clock ticks every 125 ms. Usually it redraws only every 4th tick (500 ms);
   // during a tool pose it redraws on every tick so the animation fits in half a second.
-  posing = p.mode === 'working' && (p.tool === 'Bash' || WRITING_TOOLS.includes(p.tool ?? ''))
+  posing = p.mode === 'working' && POSE_TOOLS.includes(p.tool ?? '')
   if (surface.state === undefined) {
     let n = 0
     surface.every(FINE_MS, () => {
@@ -50,6 +62,28 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
   }
 
   const writing = p.mode === 'working' && p.tool !== undefined && WRITING_TOOLS.includes(p.tool)
+  const tool = p.mode === 'working' ? p.tool ?? '' : ''
+
+  if (READ_TOOLS.includes(tool)) {
+    return (
+      <Box flexDirection="column" width={9}>
+        <Text color="claude">{READ_FACE}</Text>
+        <Text color="claude">{READ_BODY[READ_SEQ[f % READ_SEQ.length]!]}</Text>
+        <Text dimColor>{READ_PAPER}</Text>
+      </Box>
+    )
+  }
+
+  if (SEARCH_TOOLS.includes(tool)) {
+    return (
+      <Box flexDirection="column" width={9}>
+        <Text color="claude">{SEARCH_FACE[Math.floor(f / 2) % 2 === 0 ? 'left' : 'right']}</Text>
+        <Text color="claude">{BODY}</Text>
+        <Text color="claude">{'  ' + LEGS[t % 2] + '  '}</Text>
+      </Box>
+    )
+  }
+
   if (p.mode === 'working' && p.tool === 'Bash') {
     return (
       <Box flexDirection="column" alignItems="center" width={9}>

@@ -370,3 +370,35 @@ test('poses = on: the sprite gets the tool', async ($, on) => {
 test('poses = off: the sprite gets no tool', async ($, on) => {
   expect(await toolAfterBash($, on, 'poses = off')).toBe('')
 })
+
+async function spriteTool($: any) {
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'terminal' } as any)
+  const c: any = await ui.find({ type: 'Client' } as any)
+  await ui.unmount()
+  return c?.props?.props?.tool ?? c?.props?.tool
+}
+
+test('a pose shows at least 2 s, even for a tool that ends at once', async ($, on) => {
+  const clock = mock.clock(on)
+  on('tool.call', () => ({ result: { stdout: 'ok' } }))
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await $.tool.call({ tool: 'Read', file_path: '/x' } as any)
+  await clock.advance(1900)
+  expect(await spriteTool($)).toBe('Read')
+  await clock.advance(200)
+  expect(await spriteTool($)).toBe('')
+})
+
+test('a newer pose cuts the older one, which never comes back', async ($, on) => {
+  const clock = mock.clock(on)
+  on('tool.call', () => ({ result: { stdout: 'ok' } }))
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  await clock.advance(1500)
+  await $.tool.call({ tool: 'Read', file_path: '/x' } as any)
+  expect(await spriteTool($)).toBe('Read')
+  await clock.advance(600) // Bash's 2 s are up: Read stays
+  expect(await spriteTool($)).toBe('Read')
+  await clock.advance(1500) // Read's 2 s are up: back to plain, not to Bash
+  expect(await spriteTool($)).toBe('')
+})

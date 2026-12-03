@@ -8,7 +8,7 @@ A small mascot mod for Claude Code. Clawd, Claude Code's orange pixel creature, 
 
 - **Sleeps:** after 25 minutes without you typing anything, he closes his eyes and dozes off. One key press wakes him up.
 - **Knows the time:** late at night he tells you to go to bed, and he says good morning once a day.
-- **Shows what Claude is doing:** he types on a keyboard while Claude runs a command, and writes with a pen while Claude edits a file.
+- **Shows what Claude is doing:** he types on a keyboard while Claude runs a command, writes with a pen while it edits a file, reads along while it reads one, and looks around while it searches the web.
 - **Speaks your language:** English, or Turkish if your system is set to Turkish.
 - **Yours to shape:** what he says, how often he talks, when he sleeps: it all lives in one plain text file you can edit.
 
@@ -94,7 +94,7 @@ timezone = system        # or a zone like America/New_York
 | `night` | When `[night]` quotes come. `off`: never. |
 | `morning` | When the once-a-day `[morning]` quote comes. `off`: never. |
 | `night-share` | At night, how many of the idle quotes come from `[night]`. |
-| `poses` | The keyboard and pen while Claude runs commands and edits files. |
+| `poses` | What Clawd does while Claude works: typing, writing, reading, searching. |
 | `timezone` | The clock Clawd goes by. `system` is your computer's; name a zone if Claude Code runs on a server somewhere else. |
 
 Times are written like `30s`, `25m` or `1h`. Type `/clawd quotes` after a change. A setting Clawd doesn't understand is reported with its line, like a broken quote.

@@ -19,7 +19,7 @@ const PANE = 'clawd'
 const PANE_OPEN = { id: PANE, title: 'Clawd', columns: 24, rows: 7 }
 
 const TICK_MS = 500
-const LINGER_MS = 500 // a tool's pose stays this long after the tool ends
+const MIN_POSE_MS = 2000 // a tool's pose shows at least this long, even for a tool that ends at once
 const FADE = 6 // a bubble dims for its last ~3 s
 const ZZZ = ['z  ', 'zZ ', 'zZz']
 
@@ -32,6 +32,12 @@ const t$ = () => STRINGS[lang]
 let now = 0 // the clock's latest tick
 let seen = 0
 let dozing = false // asleep at the last tick
+
+// The pose on screen: which tool call it belongs to (the turn's tool count when it started)
+// and when its minimum time is up (clock milliseconds). Only the newest call's pose shows:
+// an older call ending later never brings its pose back.
+let poseEnd = 0
+let turnSeq = 0 // counts main turns, so a delayed 'done' never lands on a newer turn
 
 // The user's [settings] (defaults while the file is broken), and times in ticks
 let settings: Settings = DEFAULT_SETTINGS
@@ -200,19 +206,27 @@ export const register: Register = on => {
 
   on('turn.start', async ($, e, next) => {
     stir()
-    if (e.agentId === undefined) await update($, mood, (): Mood => ({ mode: 'thinking', tools: 0 })).catch(() => {})
+    if (e.agentId === undefined) {
+      turnSeq++
+      await update($, mood, (): Mood => ({ mode: 'thinking', tools: 0 })).catch(() => {})
+    }
     return next(e)
   })
 
   on('tool.call', async ($, e, next) => {
     const main = (e as any).agentId === undefined
-    if (main) await update($, mood, (m): Mood => ({ ...m, mode: 'working', tool: e.tool, tools: m.tools + 1 })).catch(() => {})
-    const ran = await next(e)
+    let n = -1 // this call's place in the turn; -1: not shown
     if (main) {
-      // The pose stays half a second after the tool ends (tools like Edit end in milliseconds).
-      // If another tool has started by then, it is left alone.
-      const n = (await read($, mood)).tools
-      $.clock.after(LINGER_MS, () => update($, mood, (m): Mood => (m.mode === 'working' && m.tools === n ? { ...m, mode: 'thinking', tool: undefined } : m)).catch(() => {}))
+      const started = await $.clock.now().catch(() => 0)
+      const m = await update($, mood, (m): Mood => ({ ...m, mode: 'working', tool: e.tool, tools: m.tools + 1 })).catch(() => null)
+      if (m) { n = m.tools; poseEnd = started + MIN_POSE_MS }
+    }
+    const ran = await next(e)
+    if (n >= 0) {
+      // The pose stays until its minimum time is up (tools like Edit end in milliseconds),
+      // and goes only if it is still this call's: a newer tool's pose is left alone.
+      const left = Math.max(0, poseEnd - (await $.clock.now().catch(() => poseEnd)))
+      $.clock.after(left, () => update($, mood, (m): Mood => (m.mode === 'working' && m.tools === n ? { ...m, mode: 'thinking', tool: undefined } : m)).catch(() => {}))
     }
     return ran
   }).catch(($, e, next) => next(e)) // if the mascot fails, the tool still runs
@@ -221,9 +235,17 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       stir()
       const ok = e.reason === 'answer'
-      const now = await read($, tick)
-      await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + ticks(settings.bubbleMs) })).catch(() => {})
-      await say($, pick(ok ? quotes.happy : quotes.sad))
+      const seq = turnSeq
+      const done = async () => {
+        if (seq !== turnSeq) return // a new turn has started meanwhile
+        const now = await read($, tick)
+        await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + ticks(settings.bubbleMs) })).catch(() => {})
+        await say($, pick(ok ? quotes.happy : quotes.sad))
+      }
+      // A pose still inside its minimum time finishes first; then Clawd is happy or sad
+      const left = poseEnd - (await $.clock.now().catch(() => poseEnd))
+      if (left > 0 && (await read($, mood)).mode === 'working') $.clock.after(left, () => done().catch(() => {}))
+      else await done()
     }
     return next(e)
   })
