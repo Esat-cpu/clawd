@@ -42,10 +42,34 @@ function settle(m: Mood, t: number): Mood {
 }
 
 const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)] ?? ""
+// Saate göre laflar: gece boştayken yarı yarıya [gece]'den, sabah ilk lafı [sabah]'tan
+const isNight = (h: number) => h < 6
+const isMorning = (h: number) => h >= 6 && h < 12
+const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+
+let greeted: unknown = null // selam verilen gün (depodaki değerin kopyası)
+
+async function idleLine($: any): Promise<string> {
+  const d = new Date(await $.clock.now())
+  const h = d.getHours()
+  if (isMorning(h) && quotes.morning.length > 0 && greeted !== dayOf(d)) {
+    // Günde bir kez (oturumlar arasında da). Hangi gün selam verdiğini $.store'da tutar,
+    // ama bellekteki kopyaya bakar: depoya oturumda en fazla bir kez okumaya gider.
+    const today = dayOf(d)
+    greeted = await $.store.get('greeted').catch(() => today)
+    if (greeted !== today) {
+      greeted = today
+      await $.store.set('greeted', today).catch(() => {})
+      return pick(quotes.morning)
+    }
+  }
+  if (isNight(h) && quotes.night.length > 0 && Math.random() < 0.5) return pick(quotes.night)
+  return pick(quotes.idle)
+}
+
 // Laflar ~/.claude/clawd-laflar.txt dosyasından okunur (biçimi quotes.ts'te)
 let quotes: Quotes = BROKEN
 let status: Parsed | null = null
-let stamp = '' // dosyanın son okunan hali (değişti mi diye)
 let file = ''
 
 async function quotesFile($: any): Promise<string> {
@@ -53,27 +77,21 @@ async function quotesFile($: any): Promise<string> {
   return file
 }
 
-// Dosyayı okur; yoksa varsayılanla oluşturur. Bozuksa yedek laflara geçer ve bir kez uyarır.
-async function loadQuotes($: any, force = false) {
+// Dosyayı okur; yoksa varsayılanla oluşturur. Bozuksa yedek laflara geçer.
+// Yalnızca oturum açılışında ve '/clawd laflar' ile çalışır, arada diske bakmaz.
+async function loadQuotes($: any, warn: boolean) {
   const path = await quotesFile($)
-  let st: { mtimeMs: number; size: number } | null = null
-  try { st = await $.fs.stat(path) } catch {}
-  if (st === null) {
-    try { await $.fs.write(path, DEFAULT_FILE) } catch {}
-    try { st = await $.fs.stat(path) } catch {}
+  let text: string | null = null
+  try { text = await $.fs.read(path) } catch {
+    // Yoksa oluştur; varsa ama okunamıyorsa üstüne yazma
+    if (!(await $.fs.exists(path).catch(() => true))) {
+      await $.fs.write(path, DEFAULT_FILE).catch(() => {})
+      text = DEFAULT_FILE
+    }
   }
-  const now = st ? `${st.mtimeMs}:${st.size}` : 'yok'
-  if (!force && now === stamp) return
-  stamp = now
-
-  let text = DEFAULT_FILE
-  try { text = await $.fs.read(path) } catch {}
-  const before = status
-  status = parse(text)
+  status = text === null ? { ok: false, line: 0, why: 'dosya okunamadı' } : parse(text)
   quotes = status.ok ? status.quotes : BROKEN
-  const changed = before === null || before.ok !== status.ok || describe(before) !== describe(status)
-  if (!status.ok && changed) await $.ui.toast(`Clawd: laf dosyası bozuk (${describe(status)})`).catch(() => {})
-  else if (status.ok && before !== null && !before.ok) await $.ui.toast('Clawd: laf dosyası düzeldi').catch(() => {})
+  if (warn && !status.ok) await $.ui.toast(`Clawd: laf dosyası bozuk (${describe(status)})`).catch(() => {})
 }
 
 async function say($: any, text: string) {
@@ -91,8 +109,6 @@ export const register: Register = on => {
     $.clock.every(TICK_MS, async () => {
       const t = await update($, tick, n => n + 1)
       now = t
-      // 5 saniyede bir laf dosyası değişti mi diye bakar
-      if (t % 10 === 0) await loadQuotes($).catch(() => {})
       const m = settle(await read($, mood), await read($, tick))
       const b = await read($, bubble)
       const sleeping = asleep(m, t)
@@ -101,16 +117,16 @@ export const register: Register = on => {
       if (sleeping) return // uyurken laf atmaz
       if (woke) { await update($, bubble, () => null); return } // zZz yerine taze başlasın
       // Boştayken 30 saniyede bir laf atar (balon 10 sn görünür, 20 sn ara)
-      if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, pick(quotes.idle))
+      if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, await idleLine($))
     })
     return next(e)
   })
 
   on('command.run', { command: 'clawd' }, async ($, e) => {
     if (e.args.trim() === 'laflar') {
-      await loadQuotes($, true).catch(() => {})
+      await loadQuotes($, false).catch(() => {})
       const path = await quotesFile($)
-      return { text: status?.ok ? `Laf dosyası: ${path}\n${describe(status)}. Düzenle, Clawd birkaç saniyede fark eder.` : `Laf dosyası: ${path}\nBozuk: ${status ? describe(status) : 'okunamadı'}. Clawd şimdilik yedek laflarla idare ediyor.` }
+      return { text: status?.ok ? `Laf dosyası: ${path}\nLaflar yeniden okundu: ${describe(status)}.` : `Laf dosyası: ${path}\nBozuk: ${status ? describe(status) : 'okunamadı'}. Clawd şimdilik yedek laflarla idare ediyor. Düzeltince tekrar /clawd laflar yaz.` }
     }
     if (e.args.trim() === 'panel') {
       if (await read($, panel)) {

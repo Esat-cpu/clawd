@@ -1,6 +1,6 @@
 // Clawd'un lafları: kullanıcının düzenlediği dosya, onun biçimi ve okuyucusu
 
-export type Quotes = { idle: string[]; happy: string[]; sad: string[] }
+export type Quotes = { idle: string[]; happy: string[]; sad: string[]; night: string[]; morning: string[] }
 export type Parsed = { ok: true; quotes: Quotes } | { ok: false; line: number; why: string }
 
 export const MAX = 60 // balon bundan uzununu kesiyor
@@ -10,6 +10,8 @@ const SECTIONS: Record<string, keyof Quotes> = {
   'boşta': 'idle', 'bosta': 'idle',
   'mutlu': 'happy',
   'üzgün': 'sad', 'uzgun': 'sad',
+  'gece': 'night',
+  'sabah': 'morning',
 }
 
 // Dosya bozuksa Clawd bunlarla idare eder
@@ -17,20 +19,26 @@ export const BROKEN: Quotes = {
   idle: ["I wish the quotes file format wasn't broken.", 'Laf dosyam bozulmuş...', 'Özdevimsiz bekliyorum.'],
   happy: ['Bitti!'],
   sad: ['Hmm, olmadı.'],
+  night: [],
+  morning: [],
 }
 
 export const DEFAULT_FILE = `# Clawd'un lafları
 #
-# Bu dosyayı istediğin gibi düzenleyebilirsin; Clawd birkaç saniye içinde fark eder.
+# Bu dosyayı istediğin gibi düzenleyebilirsin. Kaydettikten sonra Claude Code'da
+# '/clawd laflar' yaz, Clawd yeni lafları okur (yeni oturumda kendiliğinden okur).
 #
 # Kurallar:
 #   - '#' ile başlayan satırlar yorumdur, boş satırlar atlanır.
-#   - Üç bölüm var: [boşta], [mutlu], [üzgün]. Üçü de olmalı ve en az bir laf içermeli.
+#   - Üç bölüm şart: [boşta], [mutlu], [üzgün]. Üçü de olmalı ve en az bir laf içermeli.
+#   - İki bölüm isteğe bağlı: [gece], [sabah]. İstersen silebilir ya da boş bırakabilirsin.
 #   - Bölüm başlığının altındaki her satır bir laftır, en fazla ${MAX} karakter.
 #
 # [boşta]: Clawd boşken 30 saniyede bir söyler.
 # [mutlu]: Claude bir işi bitirince söyler.
 # [üzgün]: bir şey ters gidince söyler.
+# [gece]: gece 00:00 ile 06:00 arası boştayken arada bir söyler.
+# [sabah]: sabah 06:00 ile 12:00 arası seni ilk gördüğünde, günde bir kez söyler.
 #
 # Biçim bozulursa Clawd birkaç yedek lafla idare eder ve sana nerede bozulduğunu söyler.
 # Dosyayı silersen bir sonraki açılışta bu hali geri gelir.
@@ -74,10 +82,16 @@ Amaan neyse ya.
 Bu kadar da olmaz ama ya.
 E ben nereden bileyim ya?
 Yarabbi şükür dayı!
+
+[gece]
+Yat artık la.
+
+[sabah]
+Günaydın!
 `
 
 export function parse(text: string): Parsed {
-  const quotes: Quotes = { idle: [], happy: [], sad: [] }
+  const quotes: Quotes = { idle: [], happy: [], sad: [], night: [], morning: [] }
   const seen = new Set<keyof Quotes>()
   let section: keyof Quotes | null = null
   const lines = text.replace(/^﻿/, '').split(/\r?\n/)
@@ -109,6 +123,6 @@ export function parse(text: string): Parsed {
 }
 
 export function describe(p: Parsed): string {
-  if (p.ok) return `${p.quotes.idle.length} boşta, ${p.quotes.happy.length} mutlu, ${p.quotes.sad.length} üzgün laf`
+  if (p.ok) return `${p.quotes.idle.length} boşta, ${p.quotes.happy.length} mutlu, ${p.quotes.sad.length} üzgün, ${p.quotes.night.length} gece, ${p.quotes.morning.length} sabah lafı`
   return p.line > 0 ? `${p.line}. satır: ${p.why}` : p.why
 }
