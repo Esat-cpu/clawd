@@ -1,1 +1,1 @@
-{ "name": "clawd", "version": "0.1.0", "description": "Sohbetin yanında duran, işlere tepki veren turuncu piksel maskot", "types": "./types/index.d.ts" }
+{"name": "clawd", "version": "0.1.0", "description": "A little pixel mascot that sits beside the prompt, reacts to what Claude does, and speaks English or Turkish", "types": "./types/index.d.ts"}

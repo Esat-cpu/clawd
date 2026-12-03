@@ -1,27 +1,27 @@
 import type { ClientModule } from 'claude-code'
 
-// Ekranın kendi saatiyle çalışır: Claude cevap vermiyorken de kıpırdar.
+// Runs on the surface's own clock: Clawd moves even while Claude is not answering.
 type Props = { mode: string; busy: boolean; tool?: string }
 
 const EYES = { open: '▐▛███▜▌', blink: '▐█████▌', left: '▐▜██▛█▌', right: '▐█▜██▛▌', happy: '▐▀███▀▌', sad: '▐▄███▄▌' }
 const BODY = '▝▜█████▛▘'
 const LEGS = ['▘▘ ▝▝', '▝▘ ▘▝']
-// Edit/Write: sağ el aşağıda, kalem gri kâğıdın üstünde gidip gelir
+// Edit/Write: right hand down, a pen moving back and forth on grey paper
 const WRITING_BODY = '▝▜█████▛▖'
-const PAPER = [' ▁▁▁▁▁▁', ' ▁▁▁▁▁'] // kalemden önceki kâğıt
-const AFTER = ['', '▁'] // kalemden sonraki kâğıt
+const PAPER = [' ▁▁▁▁▁▁', ' ▁▁▁▁▁'] // paper before the pen
+const AFTER = ['', '▁'] // paper after the pen
 const WRITING_TOOLS = ['Edit', 'Write']
 const FINE_MS = 125
 let posing = false
-// Bash: ayaklar yerine gri klavye, kollar sırayla tuşlara iner
+// Bash: a grey keyboard instead of legs, arms hitting the keys in turn
 const TYPING_BODY = ['▗▜█████▛▘', '▝▜█████▛▖']
 const KEYBOARD = '▀▀▀▀▀▀▀'
-// boşta dizisi: -1 göz kırpma, 2 sola bakış, 3 sağa bakış, 0 normal
+// idle sequence: -1 blink, 2 look left, 3 look right, 0 normal
 const IDLE_SEQ = [0, 0, 0, 0, 2, 2, 0, 0, -1, 0, 0, 3, 3, 0, 0, 0]
 
 const Sprite: ClientModule<Props, number> = (p, surface) => {
-  // İnce saat 125 ms'de bir işler. Normalde yalnızca her 4 vuruşta bir (500 ms) yeniden
-  // çizer; araç pozunda her vuruşta çizer ki animasyon yarım saniyeye sığsın.
+  // The fine clock ticks every 125 ms. Usually it redraws only every 4th tick (500 ms);
+  // during a tool pose it redraws on every tick so the animation fits in half a second.
   posing = p.mode === 'working' && (p.tool === 'Bash' || WRITING_TOOLS.includes(p.tool ?? ''))
   if (surface.state === undefined) {
     let n = 0
@@ -30,13 +30,13 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
       if (!surface.isMotionReduced && (posing || n % 4 === 0)) surface.setState(n)
     })
   }
-  const f = surface.state ?? 0 // ince vuruş
-  const t = Math.floor(f / 4) // 500 ms'lik vuruş (göz kırpma, ayaklar)
+  const f = surface.state ?? 0 // fine tick
+  const t = Math.floor(f / 4) // 500 ms tick (blinking, legs)
   const { Box, Text } = surface.elements
 
   let face = EYES.open
   let legs = LEGS[0]
-  const sleeping = p.mode === 'sleep' // gözler kapalı, kıpırtı yok
+  const sleeping = p.mode === 'sleep' // eyes closed, no fidgeting
   if (sleeping) face = EYES.blink
   else if (p.mode === 'happy') face = EYES.happy
   else if (p.mode === 'sad') face = EYES.sad
@@ -46,7 +46,7 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
   } else {
     const f = IDLE_SEQ[t % IDLE_SEQ.length]
     face = f === -1 ? EYES.blink : f === 2 ? EYES.left : f === 3 ? EYES.right : EYES.open
-    // boştayken ayaklar durur, sadece gözler oynar
+    // idle: legs stay still, only the eyes move
   }
 
   const writing = p.mode === 'working' && p.tool !== undefined && WRITING_TOOLS.includes(p.tool)
@@ -61,7 +61,7 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
   }
 
   if (writing) {
-    const k = f % 2 // kalem 125 ms'de bir gidip gelir
+    const k = f % 2 // the pen moves every 125 ms
     return (
       <Box flexDirection="column" alignItems="center" width={9}>
         <Text color="claude">{face}</Text>
@@ -76,7 +76,7 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
   return (
     <Box flexDirection="column" alignItems="center" width={9}>
       {sleeping ? (
-        // kapalı göz: turuncu hücrenin altında, arka plan renginde ince bir çizgi
+        // closed eyes: a thin line in the background colour at the bottom of an orange cell
         <Text color="claude">
           {'▐'}<Text color="claude" inverse>{'▁'}</Text>{'███'}<Text color="claude" inverse>{'▁'}</Text>{'▌'}
         </Text>

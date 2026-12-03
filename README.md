@@ -1,51 +1,75 @@
 # Clawd
 
-![Clawd, yazı kutusunun yanında konuşma balonuyla](assets/screenshot.png)
+[Türkçe](README.tr.md)
 
-Claude Code için küçük bir maskot modu. Claude Code'un turuncu piksel yaratığı Clawd, yazı kutusunun sağ yanında durur, göz kırpar, sağa sola bakar ve Claude çalışırken ayaklarını kıpırdatır. Arada bir konuşma balonunda laf atar: boştayken, bir iş bitince ya da bir şey ters gidince. 25 dakika boyunca hiçbir şey yazmazsan gözlerini kapatıp uyur, yazmaya başlayınca uyanır. Claude komut çalıştırırken klavyede yazar, dosya düzenlerken kâğıda kalemle yazar.
+![Clawd beside the prompt box, with a speech bubble](assets/screenshot.png)
 
-Resmî bir Anthropic ürünü değildir.
+A small mascot mod for Claude Code. Clawd, Claude Code's orange pixel creature, sits to the right of the prompt box. He blinks, looks around, and fidgets while Claude works. Now and then he says something in a speech bubble: when he's idle, when a job is done, or when something goes wrong.
 
-## Kurulum
+- **Sleeps:** after 25 minutes without you typing anything, he closes his eyes and dozes off. One key press wakes him up.
+- **Knows the time:** late at night he tells you to go to bed, and he says good morning once a day.
+- **Shows what Claude is doing:** he types on a keyboard while Claude runs a command, and writes with a pen while Claude edits a file.
+- **Speaks your language:** English, or Turkish if your system is set to Turkish.
+- **Says what you want:** every line he says lives in a plain text file you can edit.
 
-Claude Code içinde:
+Not an official Anthropic product.
 
-```
-/plugin install clawd --marketplace Esat-cpu/clawd
-```
+## Install
 
-Terminalden:
+From a terminal:
 
 ```
 claude plugin install clawd --marketplace Esat-cpu/clawd
 ```
 
-## Kullanım
-
-- `/clawd`: Clawd'u gizler ya da geri getirir.
-- `/clawd panel`: Clawd'u yan panelde açar ya da paneli kapatır.
-- `/clawd laflar`: Laf dosyasını yeniden okur, yerini ve durumunu gösterir.
-
-## Laflar
-
-Clawd'un söylediği her şey `~/.claude/clawd-laflar.txt` dosyasında durur. Dosya ilk açılışta varsayılan laflarla oluşturulur. İstediğin gibi düzenleyebilirsin. Kaydettikten sonra `/clawd laflar` yaz, Clawd yeni lafları okur. Yeni bir oturumda kendiliğinden okur.
+Or inside Claude Code:
 
 ```
-# '#' ile başlayan satırlar yorumdur
-[boşta]
-Özdevimsiz bekliyorum.
-
-[mutlu]
-Taamamdır!
-
-[üzgün]
-Haydaaaaaa...
+/plugin marketplace add Esat-cpu/clawd
+/plugin install clawd@clawd
 ```
 
-`[boşta]`, `[mutlu]` ve `[üzgün]` bölümleri şart, her birinde en az bir laf bulunmalı. İki bölüm de isteğe bağlı:
+Clawd appears beside the prompt box in Claude Code's fullscreen layout.
 
-- `[gece]`: 00:00 ile 06:00 arası, Clawd boştayken arada bir buradan söyler.
-- `[sabah]`: 06:00 ile 12:00 arası, seni o gün ilk gördüğünde buradan bir laf söyler (günde bir kez).
- Bir laf en fazla 60 karakter olabilir. Biçim bozulursa Clawd sana nerede bozulduğunu söyler ve düzeltene kadar birkaç yedek lafla idare eder.
+## Usage
 
-Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür.
+- `/clawd`: hides Clawd, or brings him back.
+- `/clawd panel`: moves Clawd into a side pane, or closes the pane.
+- `/clawd quotes`: rereads the quotes file and shows where it is and whether it's OK.
+
+## Quotes
+
+Everything Clawd says lives in `~/.claude/clawd-quotes.txt`. The first time Clawd starts, the file is created with a few quotes to get you going. Make them your own: add your inside jokes, your project's names, whatever you'd like him to say. Edit the file however you like, then type `/clawd quotes` and Clawd reads the new quotes. A new session reads them by itself.
+
+```
+# Lines starting with '#' are comments
+[idle]
+Still here.
+
+[happy]
+Ta-da!
+
+[sad]
+Hmm, that didn't work.
+```
+
+The `[idle]`, `[happy]` and `[sad]` sections are required, and each needs at least one quote. Two more are optional:
+
+- `[night]`: between 00:00 and 06:00, Clawd mixes these in while idle.
+- `[morning]`: between 06:00 and 12:00, Clawd says one of these the first time he sees you that day.
+
+A quote can be at most 60 characters. If the format breaks, Clawd tells you where and makes do with a few spare quotes until you fix it.
+
+On a Turkish system the file is `~/.claude/clawd-laflar.txt`, with Turkish quotes and section names. Section names work in either language in either file.
+
+## Uninstall
+
+From a terminal:
+
+```
+claude plugin uninstall clawd@clawd
+claude plugin marketplace remove clawd
+rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-laflar.txt
+```
+
+The first line removes the mod and the little it remembers between sessions (the day he last said good morning). The second removes the place it was installed from. The third deletes your quotes file. Keep that one if you might come back. Clawd leaves nothing else behind.
