@@ -13,6 +13,10 @@ const AFTER = ['', '▁'] // paper after the pen
 const WRITING_TOOLS = ['Edit', 'Write']
 const FINE_MS = 125
 let posing = false
+// A blink closes the eyes for the first 250 ms (2 fine ticks) of its 500 ms tick.
+// `blinks` says which 500 ms ticks hold one, for the props drawn last.
+const BLINK_FINE = 2
+let blinks = (_t: number) => false
 // Bash: a grey keyboard instead of legs, arms hitting the keys in turn
 const TYPING_BODY = ['▗▜█████▛▘', '▝▜█████▛▖']
 const KEYBOARD = '▀▀▀▀▀▀▀'
@@ -39,11 +43,15 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
     let n = 0
     surface.every(FINE_MS, () => {
       n++
-      if (!surface.isMotionReduced && (posing || n % 4 === 0)) surface.setState(n)
+      // also redraw when a blink ends, so it lasts 250 ms rather than a whole 500 ms tick
+      const blinkEnds = n % 4 === BLINK_FINE && blinks(Math.floor(n / 4))
+      if (!surface.isMotionReduced && (posing || n % 4 === 0 || blinkEnds)) surface.setState(n)
     })
   }
   const f = surface.state ?? 0 // fine tick
   const t = Math.floor(f / 4) // 500 ms tick (blinking, legs)
+  blinks = p.busy ? (x: number) => x % 11 === 0 : (x: number) => IDLE_SEQ[x % IDLE_SEQ.length] === -1
+  const blinkOn = (x: number) => blinks(x) && f % 4 < BLINK_FINE
   const { Box, Text } = surface.elements
 
   let face = EYES.open
@@ -53,11 +61,11 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
   else if (p.mode === 'happy') face = EYES.happy
   else if (p.mode === 'sad') face = EYES.sad
   else if (p.busy) {
-    face = t % 11 === 0 ? EYES.blink : EYES.open
+    face = blinkOn(t) ? EYES.blink : EYES.open
     legs = LEGS[t % 2]
   } else {
-    const f = IDLE_SEQ[t % IDLE_SEQ.length]
-    face = f === -1 ? EYES.blink : f === 2 ? EYES.left : f === 3 ? EYES.right : EYES.open
+    const step = IDLE_SEQ[t % IDLE_SEQ.length]
+    face = step === -1 ? (blinkOn(t) ? EYES.blink : EYES.open) : step === 2 ? EYES.left : step === 3 ? EYES.right : EYES.open
     // idle: legs stay still, only the eyes move
   }
 
