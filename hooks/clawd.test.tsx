@@ -1,11 +1,28 @@
 import { expect, test } from 'claude-code/testing'
+import { BROKEN, DEFAULT_FILE, parse } from './quotes'
 
 const BESIDE = {
   plugin: 'clawd', component: 'BesidePrompt',
   props: { maxColumns: 20, floatRows: 10, floatColumns: 60, isWorking: false, view: {} },
 } as const
 
-async function start($: any, on: any) {
+// Sahte dosya sistemi: path -> içerik
+function disk(on: any, files: Record<string, string>, toasts: string[] = []) {
+  on('env.get', () => ({ value: '/ev' }))
+  on('fs.stat', (_: any, e: any) => {
+    if (!(e.path in files)) throw new Error('ENOENT')
+    return { value: { kind: 'file', size: files[e.path]!.length, mtimeMs: 1, isLink: false } }
+  })
+  on('fs.read', (_: any, e: any) => {
+    if (!(e.path in files)) throw new Error('ENOENT')
+    return { value: files[e.path] }
+  })
+  on('fs.write', (_: any, e: any) => { files[e.path] = e.text; return { value: undefined } })
+  on('ui.toast', (_: any, e: any) => { toasts.push(e.text); return { value: undefined } })
+}
+
+async function start($: any, on: any, files: Record<string, string> = {}, toasts: string[] = []) {
+  disk(on, files, toasts)
   on('command.register', () => ({ value: { command: 'clawd' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('clock.every', () => ({ value: undefined }))
@@ -36,4 +53,34 @@ test('/clawd gizler, /clawd panel paneli açar ve yandakini saklar', async ($, o
   expect(await shows($)).toBe(false)
   await $.command.run({ command: 'clawd', args: 'panel' } as any)
   expect(await shows($)).toBe(true)
+})
+
+test('varsayılan laf dosyası düzgün okunur', async () => {
+  const p = parse(DEFAULT_FILE)
+  expect(p.ok).toBe(true)
+  if (p.ok) expect(p.quotes.sad).toContain('Yarabbi şükür dayı!')
+})
+
+test('bozuk biçimler yakalanır', async () => {
+  expect(parse('laf\n[boşta]\na\n[mutlu]\nb\n[üzgün]\nc')).toEqual({ ok: false, line: 1, why: 'laf bir bölüm başlığından önce geliyor' })
+  expect(parse('[boşta]\na\n[neşeli]\nb')).toEqual({ ok: false, line: 3, why: 'bilinmeyen bölüm [neşeli]' })
+  expect(parse('[boşta]\na\n[mutlu]\nb')).toEqual({ ok: false, line: 0, why: '[üzgün] bölümü yok' })
+  expect(parse('[bosta]\na\n[mutlu]\n[uzgun]\nc')).toEqual({ ok: false, line: 0, why: '[mutlu] bölümü boş' })
+  expect(parse('[boşta]\n' + 'x'.repeat(61) + '\n[mutlu]\nb\n[üzgün]\nc').ok).toBe(false)
+  expect(parse('# yorum\n\n[BOŞTA]\n  a  \n[Mutlu]\nb\n[üzgün]\nc')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'] } })
+})
+
+test('dosya yoksa varsayılanla oluşturulur', async ($, on) => {
+  const files: Record<string, string> = {}
+  await start($, on, files)
+  expect(files['/ev/.claude/clawd-laflar.txt']).toBe(DEFAULT_FILE)
+})
+
+test('dosya bozuksa uyarır ve yedek laflarla devam eder', async ($, on) => {
+  const toasts: string[] = []
+  await start($, on, { '/ev/.claude/clawd-laflar.txt': 'selam\n' }, toasts)
+  expect(toasts).toEqual(['Clawd: laf dosyası bozuk (1. satır: laf bir bölüm başlığından önce geliyor)'])
+  const r: any = await $.command.run({ command: 'clawd', args: 'laflar' } as any)
+  expect(r.text).toContain('Bozuk')
+  expect(BROKEN.idle).toContain("I wish the quotes file format wasn't broken.")
 })

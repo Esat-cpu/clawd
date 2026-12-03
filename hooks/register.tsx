@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Bubble, Mood } from '../types'
+import { BROKEN, DEFAULT_FILE, describe, parse } from './quotes'
+import type { Parsed, Quotes } from './quotes'
 
 const mood = atom({ plugin: 'clawd', key: 'mood' } as const, { mode: 'idle', tools: 0 } as Mood, { shape: 'mood-1' })
 const tick = atom({ plugin: 'clawd', key: 'tick' } as const, 0, { shape: 'tick-1' })
@@ -24,9 +26,39 @@ function settle(m: Mood, t: number): Mood {
 }
 
 const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)] ?? ""
-const IDLE = ['Özdevimsiz bekliyorum.', 'Sıkıldım biraz.', 'Hâlâ buradayım.', 'KiB mi KB mi...', "Ctrl+J'ye bastın mı hiç?", '1024 gram meyve alalım.', 'Durağanım ama mutluyum.', 'Hüseyin hoca bakmasın.', 'Goroutine olsam uyumazdım.', 'Elden Ring mi girsek?', 'Ben de bir sistemciyim.', 'Aklım başıma geeldi...', 'Benim PID kaç acaba?', 'Turuncuyum diye mi böyle?', 'helo', 'Bunu C ile de yapardım, Rust\'la yeniden yazardım.', 'Fade to Black açsana.', 'Ne düşünüyordum ben ya?', 'Bi şey diyecektim de neyse...']
-const HAPPY = ['Taamamdır!', 'Bitti!', 'Ayıklayı eyledim.', 'İşbu iş bitmiştir.', 'Onarıldı, onulmaz değilmiş.', 'İki saniyede hallettim(!)', 'O kadar da mal değilmişim.']
-const SAD = ['Onulmaz bir şey oldu...', 'Hmm, olmadı.', 'Bir dakika, toparlıyorum.', 'Haydaaaaaa...', 'Az önce çok emindim.', 'Amaan neyse ya.', 'Bu kadar da olmaz ama ya.', 'E ben nereden bileyim ya?', 'Yarabbi şükür dayı!']
+// Laflar ~/.claude/clawd-laflar.txt dosyasından okunur (biçimi quotes.ts'te)
+let quotes: Quotes = BROKEN
+let status: Parsed | null = null
+let stamp = '' // dosyanın son okunan hali (değişti mi diye)
+let file = ''
+
+async function quotesFile($: any): Promise<string> {
+  if (!file) file = `${(await $.env.get('HOME')) ?? ''}/.claude/clawd-laflar.txt`
+  return file
+}
+
+// Dosyayı okur; yoksa varsayılanla oluşturur. Bozuksa yedek laflara geçer ve bir kez uyarır.
+async function loadQuotes($: any, force = false) {
+  const path = await quotesFile($)
+  let st: { mtimeMs: number; size: number } | null = null
+  try { st = await $.fs.stat(path) } catch {}
+  if (st === null) {
+    try { await $.fs.write(path, DEFAULT_FILE) } catch {}
+    try { st = await $.fs.stat(path) } catch {}
+  }
+  const now = st ? `${st.mtimeMs}:${st.size}` : 'yok'
+  if (!force && now === stamp) return
+  stamp = now
+
+  let text = DEFAULT_FILE
+  try { text = await $.fs.read(path) } catch {}
+  const before = status
+  status = parse(text)
+  quotes = status.ok ? status.quotes : BROKEN
+  const changed = before === null || before.ok !== status.ok || describe(before) !== describe(status)
+  if (!status.ok && changed) await $.ui.toast(`Clawd: laf dosyası bozuk (${describe(status)})`).catch(() => {})
+  else if (status.ok && before !== null && !before.ok) await $.ui.toast('Clawd: laf dosyası düzeldi').catch(() => {})
+}
 
 async function say($: any, text: string) {
   const now = await read($, tick)
@@ -35,19 +67,27 @@ async function say($: any, text: string) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'clawd', description: "Clawd'u gizle/göster; '/clawd panel' panel halini açar/kapatır" })
+    await $.command.register({ name: 'clawd', description: "Clawd'u gizle/göster; '/clawd panel' panel halini açar/kapatır; '/clawd laflar' laf dosyasını gösterir" })
+    await loadQuotes($, true).catch(() => {})
     if (await read($, panel)) void $.ui.open(PANE_OPEN)
     $.clock.every(TICK_MS, async () => {
       const t = await update($, tick, n => n + 1)
+      // 5 saniyede bir laf dosyası değişti mi diye bakar
+      if (t % 10 === 0) await loadQuotes($).catch(() => {})
       const m = settle(await read($, mood), await read($, tick))
       const b = await read($, bubble)
       // Boştayken 30 saniyede bir laf atar (balon 10 sn görünür, 20 sn ara)
-      if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, pick(IDLE))
+      if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, pick(quotes.idle))
     })
     return next(e)
   })
 
   on('command.run', { command: 'clawd' }, async ($, e) => {
+    if (e.args.trim() === 'laflar') {
+      await loadQuotes($, true).catch(() => {})
+      const path = await quotesFile($)
+      return { text: status?.ok ? `Laf dosyası: ${path}\n${describe(status)}. Düzenle, Clawd birkaç saniyede fark eder.` : `Laf dosyası: ${path}\nBozuk: ${status ? describe(status) : 'okunamadı'}. Clawd şimdilik yedek laflarla idare ediyor.` }
+    }
     if (e.args.trim() === 'panel') {
       if (await read($, panel)) {
         await $.ui.close({ id: PANE })
@@ -86,7 +126,7 @@ export const register: Register = on => {
       const ok = e.reason === 'answer'
       const now = await read($, tick)
       await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + SHOW })).catch(() => {})
-      await say($, pick(ok ? HAPPY : SAD))
+      await say($, pick(ok ? quotes.happy : quotes.sad))
     }
     return next(e)
   })
@@ -130,7 +170,7 @@ export const register: Register = on => {
       <Box flexDirection="column" alignItems="center" paddingTop={1}>
         <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: m.mode, busy }} />
         <Box marginTop={1}>
-          <Text dimColor={text === null || fading}>{text ?? IDLE[Math.floor(t / 16) % IDLE.length]}</Text>
+          <Text dimColor={text === null || fading}>{text ?? quotes.idle[Math.floor(t / 16) % quotes.idle.length]}</Text>
         </Box>
         {m.tools > 0 && <Text dimColor>bu turda {m.tools} araç</Text>}
       </Box>

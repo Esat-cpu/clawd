@@ -24,5 +24,24 @@ claude plugin install clawd --marketplace Esat-cpu/clawd
 
 - `/clawd`: Clawd'u gizler ya da geri getirir.
 - `/clawd panel`: Clawd'u yan panelde açar ya da paneli kapatır.
+- `/clawd laflar`: Laf dosyasının yerini ve durumunu gösterir.
+
+## Laflar
+
+Clawd'un söylediği her şey `~/.claude/clawd-laflar.txt` dosyasında durur. Dosya ilk açılışta varsayılan laflarla oluşturulur. İstediğin gibi düzenleyebilirsin, Clawd değişikliği birkaç saniye içinde fark eder.
+
+```
+# '#' ile başlayan satırlar yorumdur
+[boşta]
+Özdevimsiz bekliyorum.
+
+[mutlu]
+Taamamdır!
+
+[üzgün]
+Haydaaaaaa...
+```
+
+Üç bölüm de olmalı ve her birinde en az bir laf bulunmalı. Bir laf en fazla 60 karakter olabilir. Biçim bozulursa Clawd sana nerede bozulduğunu söyler ve düzeltene kadar birkaç yedek lafla idare eder.
 
 Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür.
