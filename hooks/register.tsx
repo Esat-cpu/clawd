@@ -17,6 +17,22 @@ const PANE_OPEN = { id: PANE, title: 'Clawd', columns: 24, rows: 7 }
 const TICK_MS = 500
 const SHOW = 20 // balon ~10 sn görünür
 const FADE = 6 // son ~3 sn soluklaşır
+const SLEEP = (25 * 60 * 1000) / TICK_MS // 25 dk hareket olmazsa uyur
+const ZZZ = ['z  ', 'zZ ', 'zZz']
+
+// Son hareketin tick'i. Tuş başına çalıştığı için engine'e hiç sormadan,
+// modülün kendi değişkenlerinde tutulur (yazmayı yavaşlatmasın).
+let now = 0 // saatin son tick'i
+let seen = 0
+let dozing = false // son tick'te uyuyor muydu
+
+// Boşta ve uzun süredir hareket yoksa uyuyor
+const asleep = (m: Mood, t: number) => m.mode === 'idle' && t - seen >= SLEEP
+
+// Yazmak, göndermek ya da Claude'un çalışması Clawd'u uyandırır
+function stir() {
+  seen = now
+}
 
 
 
@@ -69,13 +85,21 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'clawd', description: "Clawd'u gizle/göster; '/clawd panel' panel halini açar/kapatır; '/clawd laflar' laf dosyasını gösterir" })
     await loadQuotes($, true).catch(() => {})
+    now = await read($, tick)
+    stir() // yeni açılışta uyanık başlar
     if (await read($, panel)) void $.ui.open(PANE_OPEN)
     $.clock.every(TICK_MS, async () => {
       const t = await update($, tick, n => n + 1)
+      now = t
       // 5 saniyede bir laf dosyası değişti mi diye bakar
       if (t % 10 === 0) await loadQuotes($).catch(() => {})
       const m = settle(await read($, mood), await read($, tick))
       const b = await read($, bubble)
+      const sleeping = asleep(m, t)
+      const woke = dozing && !sleeping
+      dozing = sleeping
+      if (sleeping) return // uyurken laf atmaz
+      if (woke) { await update($, bubble, () => null); return } // zZz yerine taze başlasın
       // Boştayken 30 saniyede bir laf atar (balon 10 sn görünür, 20 sn ara)
       if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, pick(quotes.idle))
     })
@@ -108,7 +132,20 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Yazı kutusuna her tuş: beklemeden uyandırır, yazmayı yavaşlatmaz
+  on('prompt.edit', async ($, e, next) => {
+    stir()
+    return next(e)
+  })
+
+  // Geçmişten getirme, yapıştırma gibi tuşsuz değişiklikler
+  on('prompt.change', async ($, e, next) => {
+    stir()
+    return next(e)
+  })
+
   on('turn.start', async ($, e, next) => {
+    stir()
     if (e.agentId === undefined) await update($, mood, (): Mood => ({ mode: 'thinking', tools: 0 })).catch(() => {})
     return next(e)
   })
@@ -123,6 +160,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
+      stir()
       const ok = e.reason === 'answer'
       const now = await read($, tick)
       await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + SHOW })).catch(() => {})
@@ -138,15 +176,16 @@ export const register: Register = on => {
     const t = await read($, tick)
     const m = settle(await read($, mood), t)
     const b = await read($, bubble)
+    const sleeping = !e.props.isWorking && asleep(m, t)
     const busy = e.props.isWorking || m.mode === 'working' || m.mode === 'thinking'
-    const text = m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
-    const fading = m.mode !== 'working' && b !== null && b.until - t <= FADE
+    const text = sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
+    const fading = sleeping || (m.mode !== 'working' && b !== null && b.until - t <= FADE)
 
     return (
       <Box width={9} height={3}>
         {/* bir satır yukarıda süzülür */}
         <Box position="absolute" bottom={1} right={0}>
-          <Client key="clawd" module="./sprite.tsx" props={{ mode: m.mode, busy }} />
+          <Client key="clawd" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy }} />
         </Box>
         {text !== null && (
           <Box position="absolute" anchor="above" right={0} width={Math.min(text.length, 30) + 4} borderStyle="round" borderDimColor paddingX={1}>
@@ -162,13 +201,14 @@ export const register: Register = on => {
     const t = await read($, tick)
     const m = settle(await read($, mood), t)
     const b = await read($, bubble)
+    const sleeping = asleep(m, t)
     const busy = m.mode === 'working' || m.mode === 'thinking'
-    const text = m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
-    const fading = m.mode !== 'working' && b !== null && b.until - t <= FADE
+    const text = sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
+    const fading = sleeping || (m.mode !== 'working' && b !== null && b.until - t <= FADE)
 
     return (
       <Box flexDirection="column" alignItems="center" paddingTop={1}>
-        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: m.mode, busy }} />
+        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy }} />
         <Box marginTop={1}>
           <Text dimColor={text === null || fading}>{text ?? quotes.idle[Math.floor(t / 16) % quotes.idle.length]}</Text>
         </Box>

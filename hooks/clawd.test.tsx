@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import { BROKEN, DEFAULT_FILE, parse } from './quotes'
 
 const BESIDE = {
@@ -21,11 +21,11 @@ function disk(on: any, files: Record<string, string>, toasts: string[] = []) {
   on('ui.toast', (_: any, e: any) => { toasts.push(e.text); return { value: undefined } })
 }
 
-async function start($: any, on: any, files: Record<string, string> = {}, toasts: string[] = []) {
+async function start($: any, on: any, files: Record<string, string> = {}, toasts: string[] = [], clock = false) {
   disk(on, files, toasts)
   on('command.register', () => ({ value: { command: 'clawd' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  on('clock.every', () => ({ value: undefined }))
+  if (!clock) on('clock.every', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.close', () => ({ value: undefined }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -83,4 +83,32 @@ test('dosya bozuksa uyarır ve yedek laflarla devam eder', async ($, on) => {
   const r: any = await $.command.run({ command: 'clawd', args: 'laflar' } as any)
   expect(r.text).toContain('Bozuk')
   expect(BROKEN.idle).toContain("I wish the quotes file format wasn't broken.")
+})
+
+async function mode($: any) {
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'terminal' } as any)
+  const c: any = await ui.find({ type: 'Client' } as any)
+  await ui.unmount()
+  return c?.props?.props?.mode ?? c?.props?.mode
+}
+
+test('25 dk hareket olmazsa uyur, yazınca uyanır', async ($, on) => {
+  const clock = mock.clock(on)
+  on('prompt.change', (_: any, e: any) => ({ text: e.text }))
+  on('prompt.edit', (_: any, e: any) => ({ text: e.text, cursor: e.cursor }))
+  const toasts: string[] = []
+  await start($, on, { '/ev/.claude/clawd-laflar.txt': DEFAULT_FILE }, toasts, true)
+  await clock.advance(24 * 60 * 1000)
+  expect(await mode($)).toBe('idle')
+  await clock.advance(60 * 1000 + 500)
+  expect(await mode($)).toBe('sleep')
+  await $.prompt.change({ text: 'h', cursor: 1, origin: { kind: 'typed' } } as any)
+  await clock.advance(500)
+  expect(await mode($)).toBe('idle')
+  // tek bir tuş da uyandırır (Enter'a basmadan)
+  await clock.advance(25 * 60 * 1000 + 500)
+  expect(await mode($)).toBe('sleep')
+  await $.prompt.edit({ origin: { kind: 'composer' }, key: { key: 'h' }, text: '', cursor: 0, start: 0, end: 0, inputText: 'h' } as any)
+  await clock.advance(500)
+  expect(await mode($)).toBe('idle')
 })

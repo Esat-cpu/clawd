@@ -21,7 +21,9 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
 
   let face = EYES.open
   let legs = LEGS[0]
-  if (p.mode === 'happy') face = EYES.happy
+  const sleeping = p.mode === 'sleep' // gözler kapalı, kıpırtı yok
+  if (sleeping) face = EYES.blink
+  else if (p.mode === 'happy') face = EYES.happy
   else if (p.mode === 'sad') face = EYES.sad
   else if (p.busy) {
     face = t % 11 === 0 ? EYES.blink : EYES.open
@@ -34,7 +36,14 @@ const Sprite: ClientModule<Props, number> = (p, surface) => {
 
   return (
     <Box flexDirection="column" alignItems="center" width={9}>
-      <Text color="claude">{face}</Text>
+      {sleeping ? (
+        // kapalı göz: turuncu hücrenin altında, arka plan renginde ince bir çizgi
+        <Text color="claude">
+          {'▐'}<Text color="claude" inverse>{'▁'}</Text>{'███'}<Text color="claude" inverse>{'▁'}</Text>{'▌'}
+        </Text>
+      ) : (
+        <Text color="claude">{face}</Text>
+      )}
       <Text color="claude">{BODY}</Text>
       <Text color="claude">{legs}</Text>
     </Box>
