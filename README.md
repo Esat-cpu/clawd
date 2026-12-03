@@ -59,12 +59,41 @@ Hmm, that didn't work.
 
 The `[idle]`, `[happy]` and `[sad]` sections are required, and each needs at least one quote. Two more are optional:
 
-- `[night]`: between 00:00 and 06:00, Clawd mixes these in while idle.
-- `[morning]`: between 06:00 and 12:00, Clawd says one of these the first time he sees you that day.
+- `[night]`: at night (00:00 to 06:00 unless your settings say otherwise), Clawd mixes these in while idle.
+- `[morning]`: in the morning (06:00 to 12:00), Clawd says one of these the first time he sees you that day.
 
 A quote can be at most 60 characters. If the format breaks, Clawd tells you where and makes do with a few spare quotes until you fix it.
 
 The comment above each section header is its Turkish name. Clawd reads the Turkish names as headers too, so `[boşta]` works as well as `[idle]`.
+
+## Settings
+
+The `[settings]` section at the end of the same file changes how Clawd behaves. Every line is optional: delete one and that setting goes back to its default. A comment can follow a value after `#`.
+
+```
+[settings]
+sleep = 25m              # or off
+idle-every = 30s
+bubble = 10s
+night = 00:00-06:00      # or off; may cross midnight, like 22:00-06:00
+morning = 06:00-12:00    # or off
+night-share = 50%
+poses = on               # or off
+timezone = system        # or a zone like America/New_York
+```
+
+| Setting | What it does |
+|---|---|
+| `sleep` | How long without you typing before Clawd falls asleep. `off`: he never sleeps. |
+| `idle-every` | How often Clawd says something while idle. |
+| `bubble` | How long a speech bubble stays. |
+| `night` | When `[night]` quotes come. `off`: never. |
+| `morning` | When the once-a-day `[morning]` quote comes. `off`: never. |
+| `night-share` | At night, how many of the idle quotes come from `[night]`. |
+| `poses` | The keyboard and pen while Claude runs commands and edits files. |
+| `timezone` | The clock Clawd goes by. `system` is your computer's; name a zone if Claude Code runs on a server somewhere else. |
+
+Times are written like `30s`, `25m` or `1h`. Type `/clawd quotes` after a change. A setting Clawd doesn't understand is reported with its line, like a broken quote.
 
 ## Uninstall
 

@@ -2,6 +2,8 @@
 
 import { SECTION_NAMES, STRINGS } from './i18n'
 import type { Lang } from './i18n'
+import { DEFAULT_SETTINGS, applySetting } from './settings'
+import type { SettingProblem, Settings } from './settings'
 
 export type Quotes = { idle: string[]; happy: string[]; sad: string[]; night: string[]; morning: string[] }
 
@@ -13,8 +15,9 @@ export type Problem =
   | { code: 'missing'; section: keyof Quotes }
   | { code: 'empty'; section: keyof Quotes }
   | { code: 'unreadable' }
+  | { code: 'setting'; setting: SettingProblem }
 
-export type Parsed = { ok: true; quotes: Quotes } | { ok: false; line: number; problem: Problem }
+export type Parsed = { ok: true; quotes: Quotes; settings: Settings } | { ok: false; line: number; problem: Problem }
 
 export const MAX = 60 // the bubble cuts anything longer
 
@@ -27,10 +30,14 @@ for (const lang of ['en', 'tr'] as const) {
 }
 Object.assign(SECTIONS, { bosta: 'idle', uzgun: 'sad' })
 
+// The settings section, named apart from the quote sections
+const SETTINGS_NAMES = ['settings', 'ayarlar']
+
 export function parse(text: string): Parsed {
   const quotes: Quotes = { idle: [], happy: [], sad: [], night: [], morning: [] }
+  const settings: Settings = { ...DEFAULT_SETTINGS }
   const seen = new Set<keyof Quotes>()
-  let section: keyof Quotes | null = null
+  let section: keyof Quotes | 'settings' | null = null
   const lines = text.replace(/^﻿/, '').split(/\r?\n/)
 
   for (let i = 0; i < lines.length; i++) {
@@ -41,6 +48,7 @@ export function parse(text: string): Parsed {
     const head = /^\[(.*)\]$/.exec(line)
     if (head) {
       const raw = head[1]!.trim()
+      if (SETTINGS_NAMES.includes(raw.toLocaleLowerCase('tr'))) { section = 'settings'; continue }
       const key = SECTIONS[raw.toLocaleLowerCase('tr')] ?? SECTIONS[raw.toLowerCase()]
       if (!key) return { ok: false, line: n, problem: { code: 'unknown', name: head[1]! } }
       section = key
@@ -48,6 +56,11 @@ export function parse(text: string): Parsed {
       continue
     }
     if (section === null) return { ok: false, line: n, problem: { code: 'before' } }
+    if (section === 'settings') {
+      const problem = applySetting(line, settings)
+      if (problem) return { ok: false, line: n, problem: { code: 'setting', setting: problem } }
+      continue
+    }
     if ([...line].length > MAX) return { ok: false, line: n, problem: { code: 'long' } }
     quotes[section].push(line)
   }
@@ -56,7 +69,7 @@ export function parse(text: string): Parsed {
     if (!seen.has(key)) return { ok: false, line: 0, problem: { code: 'missing', section: key } }
     if (quotes[key].length === 0) return { ok: false, line: 0, problem: { code: 'empty', section: key } }
   }
-  return { ok: true, quotes }
+  return { ok: true, quotes, settings }
 }
 
 // A parse result in words: what was read, or what is wrong and where
@@ -70,6 +83,7 @@ export function describe(p: Parsed, lang: Lang): string {
     : pr.code === 'long' ? s.tooLong(MAX)
     : pr.code === 'missing' ? s.missingSection(SECTION_NAMES.en[pr.section], SECTION_NAMES.tr[pr.section])
     : pr.code === 'empty' ? s.emptySection(SECTION_NAMES.en[pr.section], SECTION_NAMES.tr[pr.section])
+    : pr.code === 'setting' ? s.setting(pr.setting)
     : s.unreadable
   return p.line > 0 ? s.atLine(p.line, why) : why
 }

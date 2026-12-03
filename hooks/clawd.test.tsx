@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { BROKEN, DEFAULT_FILE } from './i18n'
 import { MAX, describe, parse } from './quotes'
+import { DEFAULT_SETTINGS, clockAt, inRange } from './settings'
 
 const BESIDE = {
   plugin: 'clawd', component: 'BesidePrompt',
@@ -84,9 +85,9 @@ test('broken formats are caught and described in both languages', async () => {
 })
 
 test('section names work in either language, in any case, mixed', async () => {
-  expect(parse('# comment\n\n[BOŞTA]\n  a  \n[Happy]\nb\n[üzgün]\nc')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'], night: [], morning: [] } })
+  expect(parse('# comment\n\n[BOŞTA]\n  a  \n[Happy]\nb\n[üzgün]\nc')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'], night: [], morning: [] }, settings: DEFAULT_SETTINGS })
   // [night] and [morning] are optional and may be empty
-  expect(parse('[idle]\na\n[happy]\nb\n[sad]\nc\n[gece]\nd\n[morning]')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'], night: ['d'], morning: [] } })
+  expect(parse('[idle]\na\n[happy]\nb\n[sad]\nc\n[gece]\nd\n[morning]')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'], night: ['d'], morning: [] }, settings: DEFAULT_SETTINGS })
 })
 
 test('English system: the one file starts with English quotes', async ($, on) => {
@@ -120,8 +121,8 @@ test('default files: English headers, the Turkish name as a comment above each',
   for (const text of [DEFAULT_FILE.en(MAX), DEFAULT_FILE.tr(MAX)]) {
     const lines = text.split('\n')
     const headers = lines.filter(l => l.startsWith('['))
-    expect(headers).toEqual(['[idle]', '[happy]', '[sad]', '[night]', '[morning]'])
-    for (const [en, tr] of [['idle', 'boşta'], ['happy', 'mutlu'], ['sad', 'üzgün'], ['night', 'gece'], ['morning', 'sabah']]) {
+    expect(headers).toEqual(['[idle]', '[happy]', '[sad]', '[night]', '[morning]', '[settings]'])
+    for (const [en, tr] of [['idle', 'boşta'], ['happy', 'mutlu'], ['sad', 'üzgün'], ['night', 'gece'], ['morning', 'sabah'], ['settings', 'ayarlar']]) {
       expect(lines[lines.indexOf(`[${en}]`) - 1]).toBe(`# [${tr}]`)
     }
   }
@@ -247,4 +248,125 @@ test('Windows: no HOME, the file goes under USERPROFILE', async ($, on) => {
   const written = Object.keys(files)
   expect(written.length).toBe(1)
   expect(written[0]!.endsWith('C:\\Users\\me/.claude/clawd-quotes.txt')).toBe(true)
+})
+
+// ---- [settings] ----
+
+const Q = '[idle]\na\n[happy]\nb\n[sad]\nc\n'
+const settingsOf = (block: string) => {
+  const p = parse(Q + '[settings]\n' + block)
+  if (!p.ok) throw new Error(describe(p, 'en'))
+  return p.settings
+}
+
+test('both default files hold exactly the default settings', async () => {
+  for (const text of [DEFAULT_FILE.en(MAX), DEFAULT_FILE.tr(MAX)]) {
+    const p = parse(text)
+    expect(p.ok && p.settings).toEqual(DEFAULT_SETTINGS)
+  }
+})
+
+test('every setting is read, in either spelling', async () => {
+  expect(settingsOf(`sleep = 1h
+idle-every = 45s
+bubble = 5sn
+night = 22:30-05:00   # across midnight
+morning = 7:00-24:00
+night-share = %80
+poses = kapalı
+timezone = America/New_York`)).toEqual({
+    sleepMs: 3_600_000,
+    idleEveryMs: 45_000,
+    bubbleMs: 5_000,
+    night: { from: 22 * 60 + 30, to: 5 * 60 },
+    morning: { from: 7 * 60, to: 0 },
+    nightShare: 0.8,
+    poses: false,
+    timeZone: 'America/New_York',
+  })
+  expect(settingsOf('sleep = off\nnight = off\nmorning = OFF\nnight-share = 0%\ntimezone = system')).toEqual({
+    ...DEFAULT_SETTINGS, sleepMs: null, night: null, morning: null, nightShare: 0, timeZone: null,
+  })
+  expect(settingsOf('[ayarlar]\nsleep = 2dk').sleepMs).toBe(120_000)
+  expect(settingsOf('').sleepMs).toBe(DEFAULT_SETTINGS.sleepMs)
+})
+
+test('a bad setting is reported with its line, in both languages', async () => {
+  const at = (block: string, lang: 'en' | 'tr') => describe(parse(Q + '[settings]\n' + block), lang)
+  expect(at('sleep = soon', 'en')).toBe('line 8: "sleep" should be a time like 30s, 25m or 1h, or off')
+  expect(at('sleep = soon', 'tr')).toBe('8. satır: "sleep" için 30s, 25m ya da 1h gibi bir süre ya da off yazılmalı')
+  expect(at('bubble = 0s', 'en')).toBe('line 8: "bubble" should be a time like 30s, 25m or 1h')
+  expect(at('night = 25:00-06:00', 'en')).toBe('line 8: "night" should be hours like 00:00-06:00, or off')
+  expect(at('night = 06:00-06:00', 'en')).toBe('line 8: "night" should be hours like 00:00-06:00, or off')
+  expect(at('night-share = 150%', 'en')).toBe('line 8: "night-share" should be a percentage like 50%')
+  expect(at('poses = maybe', 'tr')).toBe('8. satır: "poses" için on ya da off yazılmalı')
+  expect(at('timezone = Mars/Olympus', 'en')).toBe('line 8: "timezone" should be a time zone like Europe/Istanbul, or system')
+  expect(at('colour = blue', 'en')).toBe('line 8: unknown setting "colour"')
+  expect(at('sleep 25m', 'tr')).toBe('8. satır: ayar "ad = değer" biçiminde yazılır')
+})
+
+test('time ranges and time zones', async () => {
+  expect(inRange({ from: 22 * 60, to: 6 * 60 }, 23 * 60)).toBe(true)
+  expect(inRange({ from: 22 * 60, to: 6 * 60 }, 5 * 60)).toBe(true)
+  expect(inRange({ from: 22 * 60, to: 6 * 60 }, 12 * 60)).toBe(false)
+  expect(inRange({ from: 0, to: 6 * 60 }, 6 * 60)).toBe(false)
+  // 2026-12-03 12:00 UTC is 07:00 in New York and 15:00 in Istanbul
+  const noon = Date.UTC(2026, 11, 3, 12, 0)
+  expect(clockAt(noon, 'America/New_York')).toEqual({ minutes: 7 * 60, day: '2026-12-3' })
+  expect(clockAt(noon, 'Europe/Istanbul')).toEqual({ minutes: 15 * 60, day: '2026-12-3' })
+})
+
+const withSettings = (block: string) => DEFAULT_FILE.en(MAX).replace(/^\[settings\]$[\s\S]*$/m, '[settings]\n' + block + '\n')
+
+test('sleep = off: never sleeps; sleep = 1m: sleeps after a minute', async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { [FILE]: withSettings('sleep = off') }
+  await start($, on, { files, clock: true })
+  for (let h = 0; h < 3; h++) await clock.advance(60 * 60 * 1000)
+  expect(await mode($)).toBe('idle')
+  files[FILE] = withSettings('sleep = 1m')
+  await $.command.run({ command: 'clawd', args: 'quotes' } as any)
+  await clock.advance(500)
+  expect(await mode($)).toBe('sleep')
+})
+
+test('idle-every and bubble set the rhythm of idle quotes', async ($, on) => {
+  const clock = mock.clock(on)
+  await start($, on, { files: { [FILE]: withSettings('idle-every = 10s\nbubble = 2s\nnight = off\nmorning = off') }, clock: true })
+  await clock.advance(500)
+  const first = await bubbleText($)
+  expect(first).not.toBe('')
+  await clock.advance(2500)
+  expect(await bubbleText($)).not.toMatch(/Still here|Idle, but happy|What was I|going to say/)
+  await clock.advance(8000)
+  expect(await bubbleText($)).toMatch(/Still here|Idle, but happy|What was I|going to say/)
+})
+
+test('timezone moves night and morning with it', async ($, on) => {
+  // 08:00 in Istanbul is 00:00 in New York: night there, not morning
+  const clock = mock.clock(on, { now: Date.UTC(2026, 11, 3, 5, 0) })
+  mock.store(on)
+  await start($, on, { files: { [FILE]: withSettings('timezone = America/New_York\nnight-share = 100%') }, clock: true })
+  await clock.advance(500)
+  expect(await bubbleText($)).toMatch(/Go to bed already/)
+})
+
+async function toolAfterBash($: any, on: any, block: string) {
+  // the tool ends at once; its pose lingers half a second, held by the mocked clock
+  mock.clock(on)
+  on('tool.call', () => ({ result: { stdout: 'ok' } }))
+  await start($, on, { files: { [FILE]: withSettings(block) }, clock: true })
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'terminal' } as any)
+  const c: any = await ui.find({ type: 'Client' } as any)
+  await ui.unmount()
+  return c?.props?.props?.tool ?? c?.props?.tool
+}
+
+test('poses = on: the sprite gets the tool', async ($, on) => {
+  expect(await toolAfterBash($, on, 'poses = on')).toBe('Bash')
+})
+
+test('poses = off: the sprite gets no tool', async ($, on) => {
+  expect(await toolAfterBash($, on, 'poses = off')).toBe('')
 })

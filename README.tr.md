@@ -59,12 +59,41 @@ Haydaaaaaa...
 
 `[idle]` (boşta), `[happy]` (mutlu) ve `[sad]` (üzgün) bölümleri şart, her birinde en az bir laf bulunmalı. İki bölüm de isteğe bağlı:
 
-- `[night]` (gece): 00:00 ile 06:00 arası, Clawd boştayken arada bir buradan söyler.
-- `[morning]` (sabah): 06:00 ile 12:00 arası, seni o gün ilk gördüğünde buradan bir laf söyler.
+- `[night]` (gece): gece (ayarların başka demedikçe 00:00 ile 06:00 arası), Clawd boştayken arada bir buradan söyler.
+- `[morning]` (sabah): sabah (06:00 ile 12:00 arası), seni o gün ilk gördüğünde buradan bir laf söyler.
 
 Bir laf en fazla 60 karakter olabilir. Biçim bozulursa Clawd sana nerede bozulduğunu söyler ve düzeltene kadar birkaç yedek lafla idare eder.
 
 Her bölüm başlığının üstündeki yorum onun Türkçe adı. Clawd Türkçe adları da başlık olarak okur, yani `[idle]` yerine `[boşta]` da yazabilirsin.
+
+## Ayarlar
+
+Aynı dosyanın sonundaki `[settings]` (ayarlar) bölümü Clawd'un davranışını değiştirir. Her satır isteğe bağlı: birini silersen o ayar varsayılanına döner. Değerin arkasına `#` ile açıklama yazabilirsin.
+
+```
+[settings]
+sleep = 25m              # ya da off
+idle-every = 30s
+bubble = 10s
+night = 00:00-06:00      # ya da off; 22:00-06:00 gibi gece yarısını aşabilir
+morning = 06:00-12:00    # ya da off
+night-share = 50%
+poses = on               # ya da off
+timezone = system        # ya da Europe/Istanbul gibi bir saat dilimi
+```
+
+| Ayar | Ne yapar |
+|---|---|
+| `sleep` | Hiçbir şey yazmadığın ne kadar süre sonra Clawd'un uyuyacağı. `off`: hiç uyumaz. |
+| `idle-every` | Clawd boştayken ne sıklıkla laf atacağı. |
+| `bubble` | Konuşma balonunun ekranda ne kadar kalacağı. |
+| `night` | `[night]` laflarının saatleri. `off`: hiç. |
+| `morning` | Günde bir kezlik `[morning]` lafının saatleri. `off`: hiç. |
+| `night-share` | Gece saatlerinde boşta laflarının ne kadarının `[night]`'tan geleceği (`%50` diye de yazılır). |
+| `poses` | Claude komut çalıştırırken klavye, dosya düzenlerken kalem. |
+| `timezone` | Clawd'un baktığı saat. `system` bilgisayarınki; Claude Code başka yerdeki bir sunucuda çalışıyorsa saat dilimini yaz. |
+
+Süreler `30s`, `25m` ya da `1h` gibi yazılır (`sn`, `dk`, `sa` da olur). `off` yerine `kapalı`, `on` yerine `açık` da yazabilirsin. Değiştirdikten sonra `/clawd laflar` yaz. Clawd'un anlamadığı bir ayar, bozuk bir laf gibi satırıyla birlikte bildirilir.
 
 ## Kaldırma
 

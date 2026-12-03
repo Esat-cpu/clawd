@@ -1,6 +1,7 @@
 // Every string Clawd shows, in English and Turkish, and how the language is picked.
 
 import type { Quotes } from './quotes'
+import type { Expected, SettingProblem } from './settings'
 
 export type Lang = 'en' | 'tr'
 
@@ -53,6 +54,26 @@ export type Strings = {
   toolsThisTurn: (n: number) => string
   langWritten: (path: string, which: Lang, backup: string | null) => string
   langFailed: (path: string) => string
+  setting: (p: SettingProblem) => string
+}
+
+const EXPECTED: Record<Lang, Record<Expected, string>> = {
+  en: {
+    duration: 'a time like 30s, 25m or 1h',
+    durationOrOff: 'a time like 30s, 25m or 1h, or off',
+    range: 'hours like 00:00-06:00, or off',
+    percent: 'a percentage like 50%',
+    onOff: 'on or off',
+    timeZone: 'a time zone like Europe/Istanbul, or system',
+  },
+  tr: {
+    duration: '30s, 25m ya da 1h gibi bir süre',
+    durationOrOff: '30s, 25m ya da 1h gibi bir süre ya da off',
+    range: '00:00-06:00 gibi bir saat aralığı ya da off',
+    percent: '%50 gibi bir yüzde',
+    onOff: 'on ya da off',
+    timeZone: 'Europe/Istanbul gibi bir saat dilimi ya da system',
+  },
 }
 
 export const STRINGS: Record<Lang, Strings> = {
@@ -76,6 +97,10 @@ export const STRINGS: Record<Lang, Strings> = {
     toolsThisTurn: n => `${n} tool${n === 1 ? '' : 's'} this turn`,
     langWritten: (path, which, backup) => `Quotes file: ${path}\nReset to the default ${which === 'tr' ? 'Turkish' : 'English'} quotes.${backup ? ` The old file is saved as ${backup}.` : ''}`,
     langFailed: path => `Quotes file: ${path}\nCould not reset it, so it was left as it is.`,
+    setting: p =>
+      p.code === 'noEquals' ? 'a setting is written as "name = value"'
+      : p.code === 'unknownSetting' ? `unknown setting "${p.name}"`
+      : `"${p.name}" should be ${EXPECTED.en[p.expected]}`,
   },
   tr: {
     command: "Clawd'u gizle/göster; '/clawd panel': yan panel; '/clawd laflar': laf dosyasını yeniden okur; '/clawd lang-tr' ya da '/clawd lang-en': dosyayı Türkçe ya da İngilizce varsayılanlara döndürür",
@@ -97,6 +122,10 @@ export const STRINGS: Record<Lang, Strings> = {
     toolsThisTurn: n => `bu turda ${n} araç`,
     langWritten: (path, which, backup) => `Laf dosyası: ${path}\nVarsayılan ${which === 'tr' ? 'Türkçe' : 'İngilizce'} laflar yazıldı.${backup ? ` Eski dosya ${backup} olarak saklandı.` : ''}`,
     langFailed: path => `Laf dosyası: ${path}\nSıfırlanamadı, o yüzden dosyaya dokunulmadı.`,
+    setting: p =>
+      p.code === 'noEquals' ? 'ayar "ad = değer" biçiminde yazılır'
+      : p.code === 'unknownSetting' ? `bilinmeyen ayar "${p.name}"`
+      : `"${p.name}" için ${EXPECTED.tr[p.expected]} yazılmalı`,
   },
 }
 
@@ -134,11 +163,11 @@ export const DEFAULT_FILE: Record<Lang, (max: number) => string> = {
 #   - Every line under a section header is one quote, at most ${max} characters.
 #   - The comment above each header is its Turkish name, which works as a header too.
 #
-# [idle]: said every 30 seconds while Clawd has nothing to do.
+# [idle]: said every 30 seconds while Clawd has nothing to do (see [settings] at the end).
 # [happy]: said when Claude finishes a job.
 # [sad]: said when something goes wrong.
-# [night]: mixed in now and then while idle between 00:00 and 06:00.
-# [morning]: said once a day, the first time Clawd sees you between 06:00 and 12:00.
+# [night]: mixed in now and then while idle at night (00:00-06:00 unless [settings] says otherwise).
+# [morning]: said once a day, the first time Clawd sees you in the morning (06:00-12:00).
 #
 # If the format breaks, Clawd tells you where and makes do with a few spare quotes.
 # Delete this file and it comes back like this on the next start.
@@ -171,6 +200,27 @@ Go to bed already.
 # [sabah]
 [morning]
 Good morning!
+
+# [ayarlar]
+[settings]
+# How Clawd behaves. Delete a line to get its default back.
+#
+# Asleep after this long without you typing anything (30s, 25m, 1h), or off
+sleep = 25m
+# A new idle quote this often
+idle-every = 30s
+# How long a speech bubble stays
+bubble = 10s
+# When [night] quotes come (can cross midnight, like 22:00-06:00), or off
+night = 00:00-06:00
+# When the once-a-day [morning] quote comes, or off
+morning = 06:00-12:00
+# How many of the idle quotes come from [night] at night
+night-share = 50%
+# Keyboard and pen while Claude runs commands and edits files: on or off
+poses = on
+# The clock Clawd goes by: system (this computer's), or a zone like America/New_York
+timezone = system
 `,
   tr: max => `# Clawd'un lafları
 #
@@ -188,11 +238,11 @@ Good morning!
 #   - Bölüm başlığının altındaki her satır bir laftır, en fazla ${max} karakter.
 #   - Her başlığın üstündeki yorum onun Türkçe adı. Başlık olarak onu da yazabilirsin.
 #
-# [idle]: Clawd boşken 30 saniyede bir söyler.
+# [idle]: Clawd boşken 30 saniyede bir söyler (sondaki [settings] bölümüne bak).
 # [happy]: Claude bir işi bitirince söyler.
 # [sad]: bir şey ters gidince söyler.
-# [night]: gece 00:00 ile 06:00 arası boştayken arada bir söyler.
-# [morning]: sabah 06:00 ile 12:00 arası seni ilk gördüğünde, günde bir kez söyler.
+# [night]: gece boştayken arada bir söyler ([settings] başka demedikçe 00:00-06:00).
+# [morning]: sabah seni ilk gördüğünde, günde bir kez söyler (06:00-12:00).
 #
 # Biçim bozulursa Clawd birkaç yedek lafla idare eder ve sana nerede bozulduğunu söyler.
 # Dosyayı silersen bir sonraki açılışta bu hali geri gelir.
@@ -246,5 +296,26 @@ Yat artık la.
 # [sabah]
 [morning]
 Günaydın!
+
+# [ayarlar]
+[settings]
+# Clawd'un davranışı. Bir satırı silersen o ayar varsayılanına döner.
+#
+# Bu kadar süre bir şey yazmazsan uyur (30s, 25m, 1h), ya da off
+sleep = 25m
+# Boştayken bu sıklıkla laf atar
+idle-every = 30s
+# Konuşma balonu bu kadar ekranda kalır
+bubble = 10s
+# [night] laflarının saatleri (22:00-06:00 gibi gece yarısını aşabilir), ya da off
+night = 00:00-06:00
+# Günde bir kezlik [morning] lafının saatleri, ya da off
+morning = 06:00-12:00
+# Gece saatlerinde boşta laflarının ne kadarı [night]'tan gelsin
+night-share = 50%
+# Claude komut çalıştırırken klavye, dosya düzenlerken kalem: on ya da off
+poses = on
+# Clawd'un baktığı saat: system (bu bilgisayarınki) ya da Europe/Istanbul gibi bir saat dilimi
+timezone = system
 `,
 }

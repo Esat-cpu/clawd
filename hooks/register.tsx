@@ -6,6 +6,8 @@ import { BROKEN, DEFAULT_FILE, FILE_NAME, STRINGS, detectLang } from './i18n'
 import type { Lang } from './i18n'
 import { MAX, describe, parse } from './quotes'
 import type { Parsed, Quotes } from './quotes'
+import { DEFAULT_SETTINGS, clockAt, inRange } from './settings'
+import type { Settings } from './settings'
 
 const mood = atom({ plugin: 'clawd', key: 'mood' } as const, { mode: 'idle', tools: 0 } as Mood, { shape: 'mood-1' })
 const tick = atom({ plugin: 'clawd', key: 'tick' } as const, 0, { shape: 'tick-1' })
@@ -18,9 +20,7 @@ const PANE_OPEN = { id: PANE, title: 'Clawd', columns: 24, rows: 7 }
 
 const TICK_MS = 500
 const LINGER_MS = 500 // a tool's pose stays this long after the tool ends
-const SHOW = 20 // a bubble shows for ~10 s
-const FADE = 6 // and dims for its last ~3 s
-const SLEEP = (25 * 60 * 1000) / TICK_MS // asleep after 25 min without activity
+const FADE = 6 // a bubble dims for its last ~3 s
 const ZZZ = ['z  ', 'zZ ', 'zZz']
 
 // The language Clawd speaks, from the system's locale (set at session start)
@@ -33,8 +33,12 @@ let now = 0 // the clock's latest tick
 let seen = 0
 let dozing = false // asleep at the last tick
 
-// Idle and nothing has happened for a long time
-const asleep = (m: Mood, t: number) => m.mode === 'idle' && t - seen >= SLEEP
+// The user's [settings] (defaults while the file is broken), and times in ticks
+let settings: Settings = DEFAULT_SETTINGS
+const ticks = (ms: number) => Math.max(1, Math.round(ms / TICK_MS))
+
+// Idle and nothing has happened for a long time (never, with sleep = off)
+const asleep = (m: Mood, t: number) => settings.sleepMs !== null && m.mode === 'idle' && t - seen >= ticks(settings.sleepMs)
 
 // Typing, sending, or Claude working wakes Clawd up
 function stir() {
@@ -48,20 +52,16 @@ function settle(m: Mood, t: number): Mood {
 
 const pick = (list: string[]): string => list[Math.floor(Math.random() * list.length)] ?? ''
 
-// Time of day: at night half the idle quotes come from [night]; in the morning the first one from [morning]
-const isNight = (h: number) => h < 6
-const isMorning = (h: number) => h >= 6 && h < 12
-const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-
+// Time of day, in the zone [settings] names: at night some idle quotes come from [night];
+// in the morning the first one comes from [morning]
 let greeted: unknown = null // the day Clawd last said good morning (a copy of the stored value)
 
 async function idleLine($: any): Promise<string> {
-  const d = new Date(await $.clock.now())
-  const h = d.getHours()
-  if (isMorning(h) && quotes.morning.length > 0 && greeted !== dayOf(d)) {
+  const { minutes, day } = clockAt(await $.clock.now(), settings.timeZone)
+  if (settings.morning && inRange(settings.morning, minutes) && quotes.morning.length > 0 && greeted !== day) {
     // Once a day, across sessions too. The day is kept in $.store, but the copy in
     // memory is checked first, so the store is read at most once a session.
-    const today = dayOf(d)
+    const today = day
     greeted = await $.store.get('greeted').catch(() => today)
     if (greeted !== today) {
       greeted = today
@@ -69,7 +69,7 @@ async function idleLine($: any): Promise<string> {
       return pick(quotes.morning)
     }
   }
-  if (isNight(h) && quotes.night.length > 0 && Math.random() < 0.5) return pick(quotes.night)
+  if (settings.night && inRange(settings.night, minutes) && quotes.night.length > 0 && Math.random() < settings.nightShare) return pick(quotes.night)
   return pick(quotes.idle)
 }
 
@@ -120,12 +120,13 @@ async function loadQuotes($: any, warn: boolean) {
   }
   status = text === null ? { ok: false, line: 0, problem: { code: 'unreadable' } } : parse(text)
   quotes = status.ok ? status.quotes : BROKEN[lang]
+  settings = status.ok ? status.settings : DEFAULT_SETTINGS
   if (warn && !status.ok) await $.ui.toast(t$().toastBroken(describe(status, lang))).catch(() => {})
 }
 
 async function say($: any, text: string) {
   const now = await read($, tick)
-  await update($, bubble, () => ({ text, until: now + SHOW })).catch(() => {})
+  await update($, bubble, () => ({ text, until: now + ticks(settings.bubbleMs) })).catch(() => {})
 }
 
 export const register: Register = on => {
@@ -147,8 +148,8 @@ export const register: Register = on => {
       dozing = sleeping
       if (sleeping) return // no quotes while asleep
       if (woke) { await update($, bubble, () => null); return } // start fresh instead of zZz
-      // Idle: a quote every 30 s (10 s showing, 20 s quiet)
-      if (m.mode === 'idle' && (b === null || t >= b.until + 40)) await say($, await idleLine($))
+      // Idle: a new quote idle-every after the last one started (it shows for bubble)
+      if (m.mode === 'idle' && (b === null || t >= b.until - ticks(settings.bubbleMs) + ticks(settings.idleEveryMs))) await say($, await idleLine($))
     })
     return next(e)
   })
@@ -221,7 +222,7 @@ export const register: Register = on => {
       stir()
       const ok = e.reason === 'answer'
       const now = await read($, tick)
-      await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + SHOW })).catch(() => {})
+      await update($, mood, (m): Mood => ({ ...m, mode: ok ? 'happy' : 'sad', tool: undefined, until: now + ticks(settings.bubbleMs) })).catch(() => {})
       await say($, pick(ok ? quotes.happy : quotes.sad))
     }
     return next(e)
@@ -243,7 +244,7 @@ export const register: Register = on => {
       <Box width={9} height={3}>
         {/* floats one row up */}
         <Box position="absolute" bottom={1} right={0}>
-          <Client key="clawd" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: m.tool ?? '' }} />
+          <Client key="clawd" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: settings.poses ? m.tool ?? '' : '' }} />
         </Box>
         {text !== null && (
           <Box position="absolute" anchor="above" right={0} width={Math.min(text.length, 30) + 4} borderStyle="round" borderDimColor paddingX={1}>
@@ -266,7 +267,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" alignItems="center" paddingTop={1}>
-        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: m.tool ?? '' }} />
+        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: settings.poses ? m.tool ?? '' : '' }} />
         <Box marginTop={1}>
           <Text dimColor={text === null || fading}>{text ?? quotes.idle[Math.floor(t / 16) % quotes.idle.length]}</Text>
         </Box>
