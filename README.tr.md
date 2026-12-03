@@ -76,4 +76,10 @@ claude plugin marketplace remove clawd
 rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-quotes.txt.bak
 ```
 
+Windows'ta son satırın yerine PowerShell'de şunu çalıştır:
+
+```
+Remove-Item "$env:USERPROFILE\.claude\clawd-quotes.txt", "$env:USERPROFILE\.claude\clawd-quotes.txt.bak" -ErrorAction SilentlyContinue
+```
+
 İlk satır mod'u ve oturumlar arasında hatırladığı tek şeyi (en son hangi gün günaydın dediğini) siler. İkinci satır mod'un kurulduğu kaynağı kaldırır. Üçüncü satır laf dosyanı ve yedeğini siler. Belki geri dönersin diye bunları saklayabilirsin. Clawd geride başka hiçbir şey bırakmaz.

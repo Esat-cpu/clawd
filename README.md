@@ -76,4 +76,10 @@ claude plugin marketplace remove clawd
 rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-quotes.txt.bak
 ```
 
+On Windows, replace the last line with this, in PowerShell:
+
+```
+Remove-Item "$env:USERPROFILE\.claude\clawd-quotes.txt", "$env:USERPROFILE\.claude\clawd-quotes.txt.bak" -ErrorAction SilentlyContinue
+```
+
 The first line removes the mod and the little it remembers between sessions (the day he last said good morning). The second removes the place it was installed from. The third deletes your quotes file and its backup. Keep them if you might come back. Clawd leaves nothing else behind.
