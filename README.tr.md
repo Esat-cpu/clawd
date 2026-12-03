@@ -36,31 +36,35 @@ Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür.
 - `/clawd`: Clawd'u gizler ya da geri getirir.
 - `/clawd panel`: Clawd'u yan panelde açar ya da paneli kapatır.
 - `/clawd laflar`: Laf dosyasını yeniden okur, yerini ve durumunu gösterir. (`/clawd quotes` da olur.)
+- `/clawd lang-tr` / `/clawd lang-en`: Sistemin dili ne olursa olsun laf dosyasını varsayılan Türkçe ya da İngilizce laflarla değiştirir. Önce şu anki dosyayı `clawd-quotes.txt.bak` olarak saklar.
 
 ## Laflar
 
-Clawd'un söylediği her şey `~/.claude/clawd-laflar.txt` dosyasında durur. Dosya ilk açılışta birkaç hazır lafla oluşturulur. Bunları kendine göre değiştir: kendi esprilerini, projelerinin adlarını, Clawd'a ne söyletmek istiyorsan ekle. İstediğin gibi düzenleyebilirsin. Kaydettikten sonra `/clawd laflar` yaz, Clawd yeni lafları okur. Yeni bir oturumda kendiliğinden okur.
+Clawd'un söylediği her şey `~/.claude/clawd-quotes.txt` dosyasında durur. Dosya ilk açılışta, sistemin diline göre Türkçe ya da İngilizce birkaç hazır lafla oluşturulur. Ondan sonra dosya senindir: sen `/clawd lang-tr` ya da `/clawd lang-en` yazmadıkça Clawd ona bir daha dokunmaz. Bunları kendine göre değiştir: kendi esprilerini, projelerinin adlarını, Clawd'a ne söyletmek istiyorsan ekle. İstediğin gibi düzenleyebilirsin. Kaydettikten sonra `/clawd laflar` yaz, Clawd yeni lafları okur. Yeni bir oturumda kendiliğinden okur.
 
 ```
 # '#' ile başlayan satırlar yorumdur
-[boşta]
+# [boşta]
+[idle]
 Özdevimsiz bekliyorum.
 
-[mutlu]
+# [mutlu]
+[happy]
 Taamamdır!
 
-[üzgün]
+# [üzgün]
+[sad]
 Haydaaaaaa...
 ```
 
-`[boşta]`, `[mutlu]` ve `[üzgün]` bölümleri şart, her birinde en az bir laf bulunmalı. İki bölüm de isteğe bağlı:
+`[idle]` (boşta), `[happy]` (mutlu) ve `[sad]` (üzgün) bölümleri şart, her birinde en az bir laf bulunmalı. İki bölüm de isteğe bağlı:
 
-- `[gece]`: 00:00 ile 06:00 arası, Clawd boştayken arada bir buradan söyler.
-- `[sabah]`: 06:00 ile 12:00 arası, seni o gün ilk gördüğünde buradan bir laf söyler.
+- `[night]` (gece): 00:00 ile 06:00 arası, Clawd boştayken arada bir buradan söyler.
+- `[morning]` (sabah): 06:00 ile 12:00 arası, seni o gün ilk gördüğünde buradan bir laf söyler.
 
 Bir laf en fazla 60 karakter olabilir. Biçim bozulursa Clawd sana nerede bozulduğunu söyler ve düzeltene kadar birkaç yedek lafla idare eder.
 
-Sistemin Türkçe değilse dosya `~/.claude/clawd-quotes.txt` olur, laflar ve bölüm adları İngilizce gelir. Bölüm adları iki dosyada da iki dilde yazılabilir.
+Her bölüm başlığının üstündeki yorum onun Türkçe adı. Clawd Türkçe adları da başlık olarak okur, yani `[idle]` yerine `[boşta]` da yazabilirsin.
 
 ## Kaldırma
 
@@ -69,7 +73,7 @@ Terminalden:
 ```
 claude plugin uninstall clawd@clawd
 claude plugin marketplace remove clawd
-rm -f ~/.claude/clawd-laflar.txt ~/.claude/clawd-quotes.txt
+rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-quotes.txt.bak
 ```
 
-İlk satır mod'u ve oturumlar arasında hatırladığı tek şeyi (en son hangi gün günaydın dediğini) siler. İkinci satır mod'un kurulduğu kaynağı kaldırır. Üçüncü satır laf dosyanı siler. Belki geri dönersin diye bu dosyayı saklayabilirsin. Clawd geride başka hiçbir şey bırakmaz.
+İlk satır mod'u ve oturumlar arasında hatırladığı tek şeyi (en son hangi gün günaydın dediğini) siler. İkinci satır mod'un kurulduğu kaynağı kaldırır. Üçüncü satır laf dosyanı ve yedeğini siler. Belki geri dönersin diye bunları saklayabilirsin. Clawd geride başka hiçbir şey bırakmaz.

@@ -36,19 +36,23 @@ Clawd appears beside the prompt box in Claude Code's fullscreen layout.
 - `/clawd`: hides Clawd, or brings him back.
 - `/clawd panel`: moves Clawd into a side pane, or closes the pane.
 - `/clawd quotes`: rereads the quotes file and shows where it is and whether it's OK.
+- `/clawd lang-en` / `/clawd lang-tr`: replaces the quotes file with the default English or Turkish quotes, whatever your system's language. The current file is saved as `clawd-quotes.txt.bak` first.
 
 ## Quotes
 
-Everything Clawd says lives in `~/.claude/clawd-quotes.txt`. The first time Clawd starts, the file is created with a few quotes to get you going. Make them your own: add your inside jokes, your project's names, whatever you'd like him to say. Edit the file however you like, then type `/clawd quotes` and Clawd reads the new quotes. A new session reads them by itself.
+Everything Clawd says lives in `~/.claude/clawd-quotes.txt`. The first time Clawd starts, the file is created with a few quotes to get you going, in English or in Turkish depending on your system's language. After that the file is yours: Clawd never rewrites it unless you type `/clawd lang-en` or `/clawd lang-tr`. Make them your own: add your inside jokes, your project's names, whatever you'd like him to say. Edit the file however you like, then type `/clawd quotes` and Clawd reads the new quotes. A new session reads them by itself.
 
 ```
 # Lines starting with '#' are comments
+# [boşta]
 [idle]
 Still here.
 
+# [mutlu]
 [happy]
 Ta-da!
 
+# [üzgün]
 [sad]
 Hmm, that didn't work.
 ```
@@ -60,7 +64,7 @@ The `[idle]`, `[happy]` and `[sad]` sections are required, and each needs at lea
 
 A quote can be at most 60 characters. If the format breaks, Clawd tells you where and makes do with a few spare quotes until you fix it.
 
-On a Turkish system the file is `~/.claude/clawd-laflar.txt`, with Turkish quotes and section names. Section names work in either language in either file.
+The comment above each section header is its Turkish name. Clawd reads the Turkish names as headers too, so `[boşta]` works as well as `[idle]`.
 
 ## Uninstall
 
@@ -69,7 +73,7 @@ From a terminal:
 ```
 claude plugin uninstall clawd@clawd
 claude plugin marketplace remove clawd
-rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-laflar.txt
+rm -f ~/.claude/clawd-quotes.txt ~/.claude/clawd-quotes.txt.bak
 ```
 
-The first line removes the mod and the little it remembers between sessions (the day he last said good morning). The second removes the place it was installed from. The third deletes your quotes file. Keep that one if you might come back. Clawd leaves nothing else behind.
+The first line removes the mod and the little it remembers between sessions (the day he last said good morning). The second removes the place it was installed from. The third deletes your quotes file and its backup. Keep them if you might come back. Clawd leaves nothing else behind.

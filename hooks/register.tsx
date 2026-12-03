@@ -73,20 +73,32 @@ async function idleLine($: any): Promise<string> {
   return pick(quotes.idle)
 }
 
-// The quotes, read from ~/.claude/clawd-quotes.txt (clawd-laflar.txt on a Turkish system)
+// The quotes, read from ~/.claude/clawd-quotes.txt. Its first content follows the system's
+// language; after that it is the user's, and only '/clawd lang-en' or '/clawd lang-tr' rewrites it.
 let quotes: Quotes = BROKEN.en
 let status: Parsed | null = null
 let file = ''
 
-// The file in the system's language; the other language's file if only that one exists
 async function quotesFile($: any): Promise<string> {
-  if (file) return file
-  const dir = `${(await $.env.get('HOME')) ?? ''}/.claude`
-  const mine = `${dir}/${FILE_NAME[lang]}`
-  const other = `${dir}/${FILE_NAME[lang === 'tr' ? 'en' : 'tr']}`
-  const exists = (p: string) => $.fs.exists(p).catch(() => false)
-  file = !(await exists(mine)) && (await exists(other)) ? other : mine
+  if (!file) file = `${(await $.env.get('HOME')) ?? ''}/.claude/${FILE_NAME}`
   return file
+}
+
+// Puts one language's default quotes in the file, after copying the current file to .bak.
+// If the current file exists but cannot be backed up, it is left alone.
+async function resetQuotes($: any, which: Lang): Promise<string> {
+  const path = await quotesFile($)
+  const backup = `${path}.bak`
+  let old: string | null = null
+  try { old = await $.fs.read(path) } catch {
+    if (await $.fs.exists(path).catch(() => true)) return t$().langFailed(path)
+  }
+  if (old !== null) {
+    try { await $.fs.write(backup, old) } catch { return t$().langFailed(path) }
+  }
+  await $.fs.write(path, DEFAULT_FILE[which](MAX))
+  await loadQuotes($, false)
+  return t$().langWritten(path, which, old !== null ? backup : null)
 }
 
 // Reads the file; writes the default one if there is none. A broken file means spare quotes.
@@ -138,6 +150,10 @@ export const register: Register = on => {
 
   on('command.run', { command: 'clawd' }, async ($, e) => {
     const arg = e.args.trim()
+    if (arg === 'lang-tr' || arg === 'lang-en') {
+      const text = await resetQuotes($, arg === 'lang-tr' ? 'tr' : 'en').catch(async () => t$().langFailed(await quotesFile($)))
+      return { text }
+    }
     if (arg === 'quotes' || arg === 'laflar') {
       await loadQuotes($, false).catch(() => {})
       const path = await quotesFile($)

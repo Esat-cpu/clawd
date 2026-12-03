@@ -68,8 +68,8 @@ export function describe(p: Parsed, lang: Lang): string {
     pr.code === 'unknown' ? s.unknownSection(pr.name)
     : pr.code === 'before' ? s.beforeSection
     : pr.code === 'long' ? s.tooLong(MAX)
-    : pr.code === 'missing' ? s.missingSection(SECTION_NAMES[lang][pr.section])
-    : pr.code === 'empty' ? s.emptySection(SECTION_NAMES[lang][pr.section])
+    : pr.code === 'missing' ? s.missingSection(SECTION_NAMES.en[pr.section], SECTION_NAMES.tr[pr.section])
+    : pr.code === 'empty' ? s.emptySection(SECTION_NAMES.en[pr.section], SECTION_NAMES.tr[pr.section])
     : s.unreadable
   return p.line > 0 ? s.atLine(p.line, why) : why
 }

@@ -20,10 +20,11 @@ export async function detectLang($: any): Promise<Lang> {
   return value.split(':')[0]!.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 }
 
-// Where the quotes file lives, by language (the other one is read too if it is the only one there)
-export const FILE_NAME: Record<Lang, string> = { en: 'clawd-quotes.txt', tr: 'clawd-laflar.txt' }
+// The one quotes file, in ~/.claude, whatever the language
+export const FILE_NAME = 'clawd-quotes.txt'
 
-// Section names in the quotes file, in the language they are written in
+// Section names. The English ones are the headers in the files Clawd writes; the Turkish
+// ones sit above them as comments, and are read as headers too.
 export const SECTION_NAMES: Record<Lang, Record<keyof Quotes, string>> = {
   en: { idle: 'idle', happy: 'happy', sad: 'sad', night: 'night', morning: 'morning' },
   tr: { idle: 'boşta', happy: 'mutlu', sad: 'üzgün', night: 'gece', morning: 'sabah' },
@@ -44,14 +45,16 @@ export type Strings = {
   unknownSection: (name: string) => string
   beforeSection: string
   tooLong: (max: number) => string
-  missingSection: (name: string) => string
-  emptySection: (name: string) => string
+  missingSection: (en: string, tr: string) => string
+  emptySection: (en: string, tr: string) => string
   toolsThisTurn: (n: number) => string
+  langWritten: (path: string, which: Lang, backup: string | null) => string
+  langFailed: (path: string) => string
 }
 
 export const STRINGS: Record<Lang, Strings> = {
   en: {
-    command: "Hide or show Clawd; '/clawd panel' opens or closes the side pane; '/clawd quotes' reloads the quotes file",
+    command: "Hide or show Clawd; '/clawd panel': side pane; '/clawd quotes': reload the quotes file; '/clawd lang-en' or '/clawd lang-tr': reset it to English or Turkish quotes",
     hidden: 'Clawd is hiding. Type /clawd to bring him back.',
     shown: 'Clawd is back.',
     paneOpen: 'Clawd is in the side pane. Type /clawd panel again to close it.',
@@ -65,12 +68,14 @@ export const STRINGS: Record<Lang, Strings> = {
     unknownSection: name => `unknown section [${name}]`,
     beforeSection: 'a quote comes before any section header',
     tooLong: max => `quote is longer than ${max} characters`,
-    missingSection: name => `section [${name}] is missing`,
-    emptySection: name => `section [${name}] is empty`,
+    missingSection: en => `section [${en}] is missing`,
+    emptySection: en => `section [${en}] is empty`,
     toolsThisTurn: n => `${n} tool${n === 1 ? '' : 's'} this turn`,
+    langWritten: (path, which, backup) => `Quotes file: ${path}\nReset to the default ${which === 'tr' ? 'Turkish' : 'English'} quotes.${backup ? ` The old file is saved as ${backup}.` : ''}`,
+    langFailed: path => `Quotes file: ${path}\nCould not reset it, so it was left as it is.`,
   },
   tr: {
-    command: "Clawd'u gizle/göster; '/clawd panel' panel halini açar/kapatır; '/clawd laflar' laf dosyasını yeniden okur",
+    command: "Clawd'u gizle/göster; '/clawd panel': yan panel; '/clawd laflar': laf dosyasını yeniden okur; '/clawd lang-tr' ya da '/clawd lang-en': dosyayı Türkçe ya da İngilizce varsayılanlara döndürür",
     hidden: 'Clawd saklandı. Geri getirmek için /clawd',
     shown: 'Clawd geri geldi.',
     paneOpen: 'Clawd panel halinde. Kapatmak için tekrar /clawd panel',
@@ -84,9 +89,11 @@ export const STRINGS: Record<Lang, Strings> = {
     unknownSection: name => `bilinmeyen bölüm [${name}]`,
     beforeSection: 'laf bir bölüm başlığından önce geliyor',
     tooLong: max => `laf ${max} karakterden uzun`,
-    missingSection: name => `[${name}] bölümü yok`,
-    emptySection: name => `[${name}] bölümü boş`,
+    missingSection: (en, tr) => `[${en}] (${tr}) bölümü yok`,
+    emptySection: (en, tr) => `[${en}] (${tr}) bölümü boş`,
     toolsThisTurn: n => `bu turda ${n} araç`,
+    langWritten: (path, which, backup) => `Laf dosyası: ${path}\nVarsayılan ${which === 'tr' ? 'Türkçe' : 'İngilizce'} laflar yazıldı.${backup ? ` Eski dosya ${backup} olarak saklandı.` : ''}`,
+    langFailed: path => `Laf dosyası: ${path}\nSıfırlanamadı, o yüzden dosyaya dokunulmadı.`,
   },
 }
 
@@ -114,12 +121,15 @@ export const DEFAULT_FILE: Record<Lang, (max: number) => string> = {
 #
 # Edit this file however you like. After saving, type '/clawd quotes' in
 # Claude Code and Clawd reads the new quotes (a new session reads them by itself).
+# '/clawd lang-en' or '/clawd lang-tr' puts back the English or Turkish defaults
+# (the current file is kept as clawd-quotes.txt.bak first).
 #
 # Rules:
 #   - Lines starting with '#' are comments, empty lines are skipped.
 #   - Three sections are required: [idle], [happy], [sad]. Each needs at least one quote.
 #   - Two sections are optional: [night], [morning]. Delete them or leave them empty if you like.
 #   - Every line under a section header is one quote, at most ${max} characters.
+#   - The comment above each header is its Turkish name, which works as a header too.
 #
 # [idle]: said every 30 seconds while Clawd has nothing to do.
 # [happy]: said when Claude finishes a job.
@@ -132,25 +142,30 @@ export const DEFAULT_FILE: Record<Lang, (max: number) => string> = {
 #
 # These are only a few to start with. Make them yours: add your own jokes and lines.
 
+# [boşta]
 [idle]
 Still here.
 Idle, but happy.
 What was I thinking about?
 I was going to say something... never mind.
 
+# [mutlu]
 [happy]
 Done!
 Ta-da!
 That went well.
 
+# [üzgün]
 [sad]
 Hmm, that didn't work.
 Oh well.
 I was so sure a second ago.
 
+# [gece]
 [night]
 Go to bed already.
 
+# [sabah]
 [morning]
 Good morning!
 `,
@@ -158,24 +173,29 @@ Good morning!
 #
 # Bu dosyayı istediğin gibi düzenleyebilirsin. Kaydettikten sonra Claude Code'da
 # '/clawd laflar' yaz, Clawd yeni lafları okur (yeni oturumda kendiliğinden okur).
+# '/clawd lang-tr' ya da '/clawd lang-en' Türkçe ya da İngilizce varsayılanları geri
+# yazar (önce şu anki dosyayı clawd-quotes.txt.bak olarak saklar).
 #
 # Kurallar:
 #   - '#' ile başlayan satırlar yorumdur, boş satırlar atlanır.
-#   - Üç bölüm şart: [boşta], [mutlu], [üzgün]. Üçü de olmalı ve en az bir laf içermeli.
-#   - İki bölüm isteğe bağlı: [gece], [sabah]. İstersen silebilir ya da boş bırakabilirsin.
+#   - Üç bölüm şart: [idle] (boşta), [happy] (mutlu), [sad] (üzgün). Üçü de olmalı
+#     ve en az bir laf içermeli.
+#   - İki bölüm isteğe bağlı: [night] (gece), [morning] (sabah). İstersen silebilir
+#     ya da boş bırakabilirsin.
 #   - Bölüm başlığının altındaki her satır bir laftır, en fazla ${max} karakter.
-#   - Bölüm adlarını İngilizce de yazabilirsin: [idle], [happy], [sad], [night], [morning].
+#   - Her başlığın üstündeki yorum onun Türkçe adı. Başlık olarak onu da yazabilirsin.
 #
-# [boşta]: Clawd boşken 30 saniyede bir söyler.
-# [mutlu]: Claude bir işi bitirince söyler.
-# [üzgün]: bir şey ters gidince söyler.
-# [gece]: gece 00:00 ile 06:00 arası boştayken arada bir söyler.
-# [sabah]: sabah 06:00 ile 12:00 arası seni ilk gördüğünde, günde bir kez söyler.
+# [idle]: Clawd boşken 30 saniyede bir söyler.
+# [happy]: Claude bir işi bitirince söyler.
+# [sad]: bir şey ters gidince söyler.
+# [night]: gece 00:00 ile 06:00 arası boştayken arada bir söyler.
+# [morning]: sabah 06:00 ile 12:00 arası seni ilk gördüğünde, günde bir kez söyler.
 #
 # Biçim bozulursa Clawd birkaç yedek lafla idare eder ve sana nerede bozulduğunu söyler.
 # Dosyayı silersen bir sonraki açılışta bu hali geri gelir.
 
-[boşta]
+# [boşta]
+[idle]
 Özdevimsiz bekliyorum.
 Hâlâ buradayım.
 KiB mi KB mi...
@@ -194,7 +214,8 @@ Fade to Black açsana.
 Ne düşünüyordum ben ya?
 Bi şey diyecektim de neyse...
 
-[mutlu]
+# [mutlu]
+[happy]
 Taamamdır!
 Bitti!
 Ayıklayı eyledim.
@@ -203,7 +224,8 @@ Onarıldı, onulmaz değilmiş.
 İki saniyede hallettim(!)
 O kadar da mal değilmişim.
 
-[üzgün]
+# [üzgün]
+[sad]
 Onulmaz bir şey oldu...
 Hmm, olmadı.
 Bir dakika, toparlıyorum.
@@ -214,10 +236,12 @@ Bu kadar da olmaz ama ya.
 E ben nereden bileyim ya?
 Yarabbi şükür dayı!
 
-[gece]
+# [gece]
+[night]
 Yat artık la.
 
-[sabah]
+# [sabah]
+[morning]
 Günaydın!
 `,
 }

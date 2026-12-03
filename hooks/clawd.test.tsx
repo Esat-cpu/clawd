@@ -7,25 +7,29 @@ const BESIDE = {
   props: { maxColumns: 20, floatRows: 10, floatColumns: 60, isWorking: false, view: {} },
 } as const
 
-const EN_FILE = '/home/me/.claude/clawd-quotes.txt'
-const TR_FILE = '/home/me/.claude/clawd-laflar.txt'
+const FILE = '/home/me/.claude/clawd-quotes.txt'
+const BAK = '/home/me/.claude/clawd-quotes.txt.bak'
 
 // A fake file system (path -> text) and environment
-function disk(on: any, files: Record<string, string>, toasts: string[], env: Record<string, string>) {
+function disk(on: any, files: Record<string, string>, toasts: string[], env: Record<string, string>, deny: string[]) {
   mock.env(on, { HOME: '/home/me', ...env })
   on('fs.read', (_: any, e: any) => {
     if (!(e.path in files)) throw new Error('ENOENT')
     return { value: files[e.path] }
   })
-  on('fs.write', (_: any, e: any) => { files[e.path] = e.text; return { value: undefined } })
+  on('fs.write', (_: any, e: any) => {
+    if (deny.includes(e.path)) throw new Error('EACCES')
+    files[e.path] = e.text
+    return { value: undefined }
+  })
   on('fs.exists', (_: any, e: any) => ({ value: e.path in files }))
   on('ui.toast', (_: any, e: any) => { toasts.push(e.text); return { value: undefined } })
 }
 
-type Setup = { files?: Record<string, string>; toasts?: string[]; clock?: boolean; env?: Record<string, string> }
+type Setup = { files?: Record<string, string>; toasts?: string[]; clock?: boolean; env?: Record<string, string>; deny?: string[] }
 
-async function start($: any, on: any, { files = {}, toasts = [], clock = false, env = { LANG: 'en_US.UTF-8' } }: Setup = {}) {
-  disk(on, files, toasts, env)
+async function start($: any, on: any, { files = {}, toasts = [], clock = false, env = { LANG: 'en_US.UTF-8' }, deny = [] }: Setup = {}) {
+  disk(on, files, toasts, env, deny)
   on('command.register', () => ({ value: { command: 'clawd' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   if (!clock) on('clock.every', () => ({ value: undefined }))
@@ -73,9 +77,9 @@ test('broken formats are caught and described in both languages', async () => {
   expect(describe(before, 'en')).toBe('line 1: a quote comes before any section header')
   expect(describe(before, 'tr')).toBe('1. satır: laf bir bölüm başlığından önce geliyor')
   expect(describe(parse('[idle]\na\n[cheerful]\nb'), 'en')).toBe('line 3: unknown section [cheerful]')
-  expect(describe(parse('[boşta]\na\n[mutlu]\nb'), 'tr')).toBe('[üzgün] bölümü yok')
+  expect(describe(parse('[boşta]\na\n[mutlu]\nb'), 'tr')).toBe('[sad] (üzgün) bölümü yok')
   expect(describe(parse('[boşta]\na\n[mutlu]\nb'), 'en')).toBe('section [sad] is missing')
-  expect(describe(parse('[bosta]\na\n[mutlu]\n[uzgun]\nc'), 'tr')).toBe('[mutlu] bölümü boş')
+  expect(describe(parse('[bosta]\na\n[mutlu]\n[uzgun]\nc'), 'tr')).toBe('[happy] (mutlu) bölümü boş')
   expect(parse('[idle]\n' + 'x'.repeat(61) + '\n[happy]\nb\n[sad]\nc').ok).toBe(false)
 })
 
@@ -85,38 +89,83 @@ test('section names work in either language, in any case, mixed', async () => {
   expect(parse('[idle]\na\n[happy]\nb\n[sad]\nc\n[gece]\nd\n[morning]')).toEqual({ ok: true, quotes: { idle: ['a'], happy: ['b'], sad: ['c'], night: ['d'], morning: [] } })
 })
 
-test('English system: writes clawd-quotes.txt in English', async ($, on) => {
+test('English system: the one file starts with English quotes', async ($, on) => {
   const files: Record<string, string> = {}
   await start($, on, { files })
-  expect(files[EN_FILE]).toBe(DEFAULT_FILE.en(MAX))
-  expect(files[TR_FILE]).toBe(undefined)
+  expect(Object.keys(files)).toEqual([FILE])
+  expect(files[FILE]).toBe(DEFAULT_FILE.en(MAX))
 })
 
-test('Turkish system: writes clawd-laflar.txt in Turkish', async ($, on) => {
+test('Turkish system: the same file starts with Turkish quotes', async ($, on) => {
   const files: Record<string, string> = {}
   await start($, on, { files, env: TR })
-  expect(files[TR_FILE]).toBe(DEFAULT_FILE.tr(MAX))
-  expect(files[EN_FILE]).toBe(undefined)
+  expect(Object.keys(files)).toEqual([FILE])
+  expect(files[FILE]).toBe(DEFAULT_FILE.tr(MAX))
 })
 
 test('LANGUAGE wins over LANG, and C means English', async ($, on) => {
   const files: Record<string, string> = {}
   await start($, on, { files, env: { LANGUAGE: 'tr:en', LANG: 'C.UTF-8' } })
-  expect(files[TR_FILE]).toBe(DEFAULT_FILE.tr(MAX))
+  expect(files[FILE]).toBe(DEFAULT_FILE.tr(MAX))
 })
 
-test("the other language's file is used when it is the only one", async ($, on) => {
-  const files: Record<string, string> = { [TR_FILE]: '[boşta]\na\n[mutlu]\nb\n[üzgün]\nc' }
+test('an existing file is never rewritten at start, whatever the language', async ($, on) => {
+  const mine = '[idle]\nmine\n[happy]\nb\n[sad]\nc'
+  const files: Record<string, string> = { [FILE]: mine }
+  await start($, on, { files, env: TR })
+  expect(files[FILE]).toBe(mine)
+})
+
+test('default files: English headers, the Turkish name as a comment above each', async () => {
+  for (const text of [DEFAULT_FILE.en(MAX), DEFAULT_FILE.tr(MAX)]) {
+    const lines = text.split('\n')
+    const headers = lines.filter(l => l.startsWith('['))
+    expect(headers).toEqual(['[idle]', '[happy]', '[sad]', '[night]', '[morning]'])
+    for (const [en, tr] of [['idle', 'boşta'], ['happy', 'mutlu'], ['sad', 'üzgün'], ['night', 'gece'], ['morning', 'sabah']]) {
+      expect(lines[lines.indexOf(`[${en}]`) - 1]).toBe(`# [${tr}]`)
+    }
+  }
+})
+
+test('/clawd lang-tr writes the Turkish defaults whatever the system language, after a backup', async ($, on) => {
+  const mine = '[idle]\nmine\n[happy]\nb\n[sad]\nc'
+  const files: Record<string, string> = { [FILE]: mine }
   await start($, on, { files })
+  const r: any = await $.command.run({ command: 'clawd', args: 'lang-tr' } as any)
+  expect(files[FILE]).toBe(DEFAULT_FILE.tr(MAX))
+  expect(files[BAK]).toBe(mine)
+  expect(r.text).toContain('Reset to the default Turkish quotes.')
+  expect(r.text).toContain(`The old file is saved as ${BAK}.`)
+})
+
+test('/clawd lang-en writes the English defaults on a Turkish system', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: DEFAULT_FILE.tr(MAX) }
+  await start($, on, { files, env: TR })
+  const r: any = await $.command.run({ command: 'clawd', args: 'lang-en' } as any)
+  expect(files[FILE]).toBe(DEFAULT_FILE.en(MAX))
+  expect(files[BAK]).toBe(DEFAULT_FILE.tr(MAX))
+  expect(r.text).toContain('Varsayılan İngilizce laflar yazıldı.')
+})
+
+test('the new quotes are used at once after /clawd lang-tr', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: '[idle]\na\n[happy]\nb\n[sad]\nc' }
+  await start($, on, { files })
+  await $.command.run({ command: 'clawd', args: 'lang-tr' } as any)
   const r: any = await $.command.run({ command: 'clawd', args: 'quotes' } as any)
-  expect(r.text).toContain(TR_FILE)
-  expect(r.text).toContain('Reloaded: 1 idle, 1 happy, 1 sad, 0 night, 0 morning quotes.')
-  expect(files[EN_FILE]).toBe(undefined)
+  expect(r.text).toContain('Reloaded: 17 idle, 7 happy, 9 sad, 1 night, 1 morning quotes.')
+})
+
+test('no backup possible: the file is left alone', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: '[idle]\na\n[happy]\nb\n[sad]\nc' }
+  await start($, on, { files, deny: [BAK] })
+  const r: any = await $.command.run({ command: 'clawd', args: 'lang-en' } as any)
+  expect(r.text).toContain('Could not reset it')
+  expect(files[FILE]).toBe('[idle]\na\n[happy]\nb\n[sad]\nc')
 })
 
 test('a broken file warns once and falls back to spare quotes', async ($, on) => {
   const toasts: string[] = []
-  await start($, on, { files: { [TR_FILE]: 'selam\n' }, toasts, env: TR })
+  await start($, on, { files: { [FILE]: 'selam\n' }, toasts, env: TR })
   expect(toasts).toEqual(['Clawd: laf dosyası bozuk (1. satır: laf bir bölüm başlığından önce geliyor)'])
   const r: any = await $.command.run({ command: 'clawd', args: 'laflar' } as any)
   expect(r.text).toContain('Bozuk')
@@ -125,9 +174,9 @@ test('a broken file warns once and falls back to spare quotes', async ($, on) =>
 })
 
 test('the file is not watched; /clawd quotes rereads it', async ($, on) => {
-  const files: Record<string, string> = { [EN_FILE]: 'broken\n' }
+  const files: Record<string, string> = { [FILE]: 'broken\n' }
   await start($, on, { files })
-  files[EN_FILE] = '[idle]\na\n[happy]\nb\n[sad]\nc'
+  files[FILE] = '[idle]\na\n[happy]\nb\n[sad]\nc'
   const r: any = await $.command.run({ command: 'clawd', args: 'quotes' } as any)
   expect(r.text).toContain('Reloaded: 1 idle, 1 happy, 1 sad, 0 night, 0 morning quotes.')
 })
@@ -143,7 +192,7 @@ test('asleep after 25 min without activity, a key wakes him', async ($, on) => {
   const clock = mock.clock(on)
   on('prompt.change', (_: any, e: any) => ({ text: e.text }))
   on('prompt.edit', (_: any, e: any) => ({ text: e.text, cursor: e.cursor }))
-  await start($, on, { files: { [EN_FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
   await clock.advance(24 * 60 * 1000)
   expect(await mode($)).toBe('idle')
   await clock.advance(60 * 1000 + 500)
@@ -169,7 +218,7 @@ async function bubbleText($: any) {
 test('in the morning the first quote is good morning, once a day', async ($, on) => {
   const clock = mock.clock(on, { now: new Date(2026, 11, 3, 8, 0).getTime() })
   mock.store(on)
-  await start($, on, { files: { [EN_FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
   await clock.advance(500)
   expect(await bubbleText($)).toMatch(/Good morning/)
   for (let i = 0; i < 5; i++) {
@@ -181,7 +230,7 @@ test('in the morning the first quote is good morning, once a day', async ($, on)
 test('at night [night] quotes come now and then', async ($, on) => {
   const clock = mock.clock(on, { now: new Date(2026, 11, 3, 2, 0).getTime() })
   mock.store(on)
-  await start($, on, { files: { [TR_FILE]: DEFAULT_FILE.tr(MAX) }, clock: true, env: TR })
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.tr(MAX) }, clock: true, env: TR })
   const said: string[] = []
   for (let i = 0; i < 20; i++) {
     await clock.advance(i === 0 ? 500 : 30 * 1000)
