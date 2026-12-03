@@ -15,6 +15,7 @@ const PANE = 'clawd'
 const PANE_OPEN = { id: PANE, title: 'Clawd', columns: 24, rows: 7 }
 
 const TICK_MS = 500
+const LINGER_MS = 500 // araç pozu, araç bittikten sonra bu kadar kalır
 const SHOW = 20 // balon ~10 sn görünür
 const FADE = 6 // son ~3 sn soluklaşır
 const SLEEP = (25 * 60 * 1000) / TICK_MS // 25 dk hareket olmazsa uyur
@@ -170,7 +171,12 @@ export const register: Register = on => {
     const main = (e as any).agentId === undefined
     if (main) await update($, mood, (m): Mood => ({ ...m, mode: 'working', tool: e.tool, tools: m.tools + 1 })).catch(() => {})
     const ran = await next(e)
-    if (main) await update($, mood, (m): Mood => ({ ...m, mode: 'thinking', tool: undefined })).catch(() => {})
+    if (main) {
+      // Poz araç bitince yarım saniye daha kalır (Edit gibi araçlar milisaniyede biter).
+      // Bu arada yeni bir araç başladıysa ona dokunmaz.
+      const n = (await read($, mood)).tools
+      $.clock.after(LINGER_MS, () => update($, mood, (m): Mood => (m.mode === 'working' && m.tools === n ? { ...m, mode: 'thinking', tool: undefined } : m)).catch(() => {}))
+    }
     return ran
   }).catch(($, e, next) => next(e)) // maskot hata verse de araç çalışmaya devam etsin
 
@@ -201,7 +207,7 @@ export const register: Register = on => {
       <Box width={9} height={3}>
         {/* bir satır yukarıda süzülür */}
         <Box position="absolute" bottom={1} right={0}>
-          <Client key="clawd" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy }} />
+          <Client key="clawd" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: m.tool ?? '' }} />
         </Box>
         {text !== null && (
           <Box position="absolute" anchor="above" right={0} width={Math.min(text.length, 30) + 4} borderStyle="round" borderDimColor paddingX={1}>
@@ -224,7 +230,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" alignItems="center" paddingTop={1}>
-        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy }} />
+        <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: m.tool ?? '' }} />
         <Box marginTop={1}>
           <Text dimColor={text === null || fading}>{text ?? quotes.idle[Math.floor(t / 16) % quotes.idle.length]}</Text>
         </Box>
