@@ -37,7 +37,6 @@ export const DEFAULT_FILE = `# Clawd'un lafları
 
 [boşta]
 Özdevimsiz bekliyorum.
-Sıkıldım biraz.
 Hâlâ buradayım.
 KiB mi KB mi...
 Ctrl+J'ye bastın mı hiç?
