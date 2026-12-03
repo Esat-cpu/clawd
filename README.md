@@ -10,7 +10,7 @@ A small mascot mod for Claude Code. Clawd, Claude Code's orange pixel creature, 
 - **Knows the time:** late at night he tells you to go to bed, and he says good morning once a day.
 - **Shows what Claude is doing:** he types on a keyboard while Claude runs a command, and writes with a pen while Claude edits a file.
 - **Speaks your language:** English, or Turkish if your system is set to Turkish.
-- **Says what you want:** every line he says lives in a plain text file you can edit.
+- **Yours to shape:** what he says, how often he talks, when he sleeps: it all lives in one plain text file you can edit.
 
 Not an official Anthropic product.
 
@@ -29,7 +29,7 @@ Or inside Claude Code:
 /plugin install clawd@clawd
 ```
 
-Clawd appears beside the prompt box in Claude Code's fullscreen layout.
+Clawd shows up beside the prompt box in Claude Code's fullscreen layout. Don't see him? Type `/tui fullscreen` in Claude Code to turn that layout on.
 
 ## Usage
 
@@ -40,7 +40,11 @@ Clawd appears beside the prompt box in Claude Code's fullscreen layout.
 
 ## Quotes
 
-Everything Clawd says lives in `~/.claude/clawd-quotes.txt`. The first time Clawd starts, the file is created with a few quotes to get you going, in English or in Turkish depending on your system's language. After that the file is yours: Clawd never rewrites it unless you type `/clawd lang-en` or `/clawd lang-tr`. Make them your own: add your inside jokes, your project's names, whatever you'd like him to say. Edit the file however you like, then type `/clawd quotes` and Clawd reads the new quotes. A new session reads them by itself.
+Everything Clawd says lives in one plain text file: `~/.claude/clawd-quotes.txt`.
+
+Make it yours: add your inside jokes, your project's names, whatever you'd like him to say. Save the file, type `/clawd quotes`, and Clawd picks up the new lines right away.
+
+The file is created the first time Clawd starts, with a few quotes in your system's language. After that it's yours: Clawd never rewrites it unless you type `/clawd lang-en` or `/clawd lang-tr`.
 
 ```
 # Lines starting with '#' are comments
@@ -64,7 +68,7 @@ The `[idle]`, `[happy]` and `[sad]` sections are required, and each needs at lea
 
 A quote can be at most 60 characters. If the format breaks, Clawd tells you where and makes do with a few spare quotes until you fix it.
 
-The comment above each section header is its Turkish name. Clawd reads the Turkish names as headers too, so `[boşta]` works as well as `[idle]`.
+Section names also work in Turkish (the comments above them), like `[boşta]` for `[idle]`.
 
 ## Settings
 

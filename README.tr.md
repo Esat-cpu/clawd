@@ -10,7 +10,7 @@ Claude Code için küçük bir maskot modu. Claude Code'un turuncu piksel yarat�
 - **Saati bilir:** gece geç saatte yatmanı söyler, sabah da günde bir kez günaydın der.
 - **Claude'un ne yaptığını gösterir:** Claude komut çalıştırırken klavyede yazar, dosya düzenlerken kâğıda kalemle yazar.
 - **Senin dilini konuşur:** sistemin Türkçeyse Türkçe, değilse İngilizce.
-- **İstediğini söyler:** söylediği her şey düzenleyebileceğin düz bir metin dosyasında durur.
+- **Senin elinde:** ne söyleyeceği, ne sıklıkla konuşacağı, ne zaman uyuyacağı: hepsi düzenleyebileceğin tek bir düz metin dosyasında durur.
 
 Resmî bir Anthropic ürünü değildir.
 
@@ -29,7 +29,7 @@ Ya da Claude Code içinde:
 /plugin install clawd@clawd
 ```
 
-Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür.
+Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür. Göremiyor musun? Claude Code'da `/tui fullscreen` yazıp bu düzeni aç.
 
 ## Kullanım
 
@@ -40,7 +40,11 @@ Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür.
 
 ## Laflar
 
-Clawd'un söylediği her şey `~/.claude/clawd-quotes.txt` dosyasında durur. Dosya ilk açılışta, sistemin diline göre Türkçe ya da İngilizce birkaç hazır lafla oluşturulur. Ondan sonra dosya senindir: sen `/clawd lang-tr` ya da `/clawd lang-en` yazmadıkça Clawd ona bir daha dokunmaz. Bunları kendine göre değiştir: kendi esprilerini, projelerinin adlarını, Clawd'a ne söyletmek istiyorsan ekle. İstediğin gibi düzenleyebilirsin. Kaydettikten sonra `/clawd laflar` yaz, Clawd yeni lafları okur. Yeni bir oturumda kendiliğinden okur.
+Clawd'un söylediği her şey tek bir düz metin dosyasında durur: `~/.claude/clawd-quotes.txt`.
+
+Kendine göre yap: kendi esprilerini, projelerinin adlarını, Clawd'a ne söyletmek istiyorsan ekle. Dosyayı kaydet, `/clawd laflar` yaz, Clawd yeni lafları hemen kullanmaya başlar.
+
+Dosya Clawd ilk açıldığında, sistemin dilinde birkaç hazır lafla oluşturulur. Ondan sonra dosya senindir: sen `/clawd lang-tr` ya da `/clawd lang-en` yazmadıkça Clawd ona bir daha dokunmaz.
 
 ```
 # '#' ile başlayan satırlar yorumdur
@@ -64,7 +68,7 @@ Haydaaaaaa...
 
 Bir laf en fazla 60 karakter olabilir. Biçim bozulursa Clawd sana nerede bozulduğunu söyler ve düzeltene kadar birkaç yedek lafla idare eder.
 
-Her bölüm başlığının üstündeki yorum onun Türkçe adı. Clawd Türkçe adları da başlık olarak okur, yani `[idle]` yerine `[boşta]` da yazabilirsin.
+Başlıkların üstündeki yorumlar Türkçe adları; istersen başlık olarak onları da yazabilirsin, örneğin `[idle]` yerine `[boşta]`.
 
 ## Ayarlar
 
