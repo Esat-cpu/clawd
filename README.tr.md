@@ -12,7 +12,7 @@ Claude Code için küçük bir maskot modu. Claude Code'un turuncu piksel yarat�
 - **Senin dilini konuşur:** sistemin Türkçeyse Türkçe, değilse İngilizce.
 - **Senin elinde:** ne söyleyeceği, ne sıklıkla konuşacağı, ne zaman uyuyacağı: hepsi düzenleyebileceğin tek bir düz metin dosyasında durur.
 
-Resmî bir Anthropic ürünü değildir.
+Resmî bir Anthropic ürünü değildir: [Lisans](#lisans) bölümüne bak.
 
 ## Kurulum
 
@@ -116,3 +116,7 @@ Remove-Item "$env:USERPROFILE\.claude\clawd-quotes.txt", "$env:USERPROFILE\.clau
 ```
 
 İlk satır mod'u ve oturumlar arasında hatırladığı tek şeyi (en son hangi gün günaydın dediğini) siler. İkinci satır mod'un kurulduğu kaynağı kaldırır. Üçüncü satır laf dosyanı ve yedeğini siler. Belki geri dönersin diye bunları saklayabilirsin. Clawd geride başka hiçbir şey bırakmaz.
+
+## Lisans
+
+Kod [MIT Lisansı](LICENSE) ile sunulur. Clawd karakteri ve görünüşü Anthropic'e aittir ve bu lisansa dahil değildir. Bu, Anthropic ile bağlantısı olmayan ve onun onayını taşımayan, resmî olmayan bir hayran projesidir.

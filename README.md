@@ -12,7 +12,7 @@ A small mascot mod for Claude Code. Clawd, Claude Code's orange pixel creature, 
 - **Speaks your language:** English, or Turkish if your system is set to Turkish.
 - **Yours to shape:** what he says, how often he talks, when he sleeps: it all lives in one plain text file you can edit.
 
-Not an official Anthropic product.
+Not an official Anthropic product: see [License](#license).
 
 ## Install
 
@@ -116,3 +116,7 @@ Remove-Item "$env:USERPROFILE\.claude\clawd-quotes.txt", "$env:USERPROFILE\.clau
 ```
 
 The first line removes the mod and the little it remembers between sessions (the day he last said good morning). The second removes the place it was installed from. The third deletes your quotes file and its backup. Keep them if you might come back. Clawd leaves nothing else behind.
+
+## License
+
+The code is under the [MIT License](LICENSE). Clawd, the character, and his look belong to Anthropic and are not covered by it. This is an unofficial fan project, not affiliated with or endorsed by Anthropic.
