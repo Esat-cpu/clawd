@@ -13,6 +13,7 @@ const mood = atom({ plugin: 'clawd', key: 'mood' } as const, { mode: 'idle', too
 const tick = atom({ plugin: 'clawd', key: 'tick' } as const, 0, { shape: 'tick-1' })
 const bubble = atom({ plugin: 'clawd', key: 'bubble' } as const, null as Bubble | null, { shape: 'bubble-1' })
 const hidden = atom({ plugin: 'clawd', key: 'hidden' } as const, false, { shape: 'hidden-1' })
+const muted = atom({ plugin: 'clawd', key: 'muted' } as const, false, { shape: 'muted-1' })
 const panel = atom({ plugin: 'clawd', key: 'panel' } as const, false, { shape: 'panel-1' })
 
 const PANE = 'clawd'
@@ -131,6 +132,7 @@ async function loadQuotes($: any, warn: boolean) {
 }
 
 async function say($: any, text: string) {
+  if (await read($, muted)) return
   const now = await read($, tick)
   await update($, bubble, () => ({ text, until: now + ticks(settings.bubbleMs) })).catch(() => {})
 }
@@ -141,6 +143,9 @@ export const register: Register = on => {
     file = ''
     await $.command.register({ name: 'clawd', description: t$().command })
     await loadQuotes($, true).catch(() => {})
+    // '/clawd shutup' lasts across sessions, until '/clawd talk'
+    const quiet = (await $.store.get('muted').catch(() => false)) === true
+    await update($, muted, () => quiet)
     now = await read($, tick)
     stir() // a new session starts awake
     if (await read($, panel)) void $.ui.open(PANE_OPEN)
@@ -153,6 +158,7 @@ export const register: Register = on => {
       const woke = dozing && !sleeping
       dozing = sleeping
       if (sleeping) return // no quotes while asleep
+      if (await read($, muted)) return // told to shut up
       if (woke) { await update($, bubble, () => null); return } // start fresh instead of zZz
       // Idle: a new quote idle-every after the last one started (it shows for bubble)
       if (m.mode === 'idle' && (b === null || t >= b.until - ticks(settings.bubbleMs) + ticks(settings.idleEveryMs))) await say($, await idleLine($))
@@ -165,6 +171,13 @@ export const register: Register = on => {
     if (arg === 'lang-tr' || arg === 'lang-en') {
       const text = await resetQuotes($, arg === 'lang-tr' ? 'tr' : 'en').catch(async () => t$().langFailed(await quotesFile($)))
       return { text }
+    }
+    if (arg === 'shutup' || arg === 'talk') {
+      const quiet = arg === 'shutup'
+      await update($, muted, () => quiet)
+      await update($, bubble, () => null)
+      await $.store.set('muted', quiet).catch(() => {})
+      return { text: quiet ? t$().muted : t$().talking }
     }
     if (arg === 'quotes' || arg === 'laflar') {
       await loadQuotes($, false).catch(() => {})
@@ -259,7 +272,8 @@ export const register: Register = on => {
     const b = await read($, bubble)
     const sleeping = !e.props.isWorking && asleep(m, t)
     const busy = e.props.isWorking || m.mode === 'working' || m.mode === 'thinking'
-    const text = sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
+    const quiet = await read($, muted)
+    const text = quiet ? null : sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
     const fading = sleeping || (m.mode !== 'working' && b !== null && b.until - t <= FADE)
 
     return (
@@ -284,16 +298,17 @@ export const register: Register = on => {
     const b = await read($, bubble)
     const sleeping = asleep(m, t)
     const busy = m.mode === 'working' || m.mode === 'thinking'
-    const text = sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
+    const quiet = await read($, muted)
+    const text = quiet ? null : sleeping ? ZZZ[Math.floor(t / 2) % ZZZ.length]! : m.mode === 'working' && m.tool ? `${m.tool}...` : b && t < b.until ? b.text : null
     const fading = sleeping || (m.mode !== 'working' && b !== null && b.until - t <= FADE)
 
     return (
       <Box flexDirection="column" alignItems="center" paddingTop={1}>
         <Client key="clawd-pane" module="./sprite.tsx" props={{ mode: sleeping ? 'sleep' : m.mode, busy, tool: settings.poses ? m.tool ?? '' : '' }} />
-        <Box marginTop={1}>
+        {!quiet && <Box marginTop={1}>
           <Text dimColor={text === null || fading}>{text ?? quotes.idle[Math.floor(t / 16) % quotes.idle.length]}</Text>
-        </Box>
-        {m.tools > 0 && <Text dimColor>{t$().toolsThisTurn(m.tools)}</Text>}
+        </Box>}
+        {!quiet && m.tools > 0 && <Text dimColor>{t$().toolsThisTurn(m.tools)}</Text>}
       </Box>
     )
   })

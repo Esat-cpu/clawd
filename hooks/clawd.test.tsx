@@ -322,7 +322,7 @@ test('sleep = off: never sleeps; sleep = 1m: sleeps after a minute', async ($, o
   const clock = mock.clock(on)
   const files: Record<string, string> = { [FILE]: withSettings('sleep = off') }
   await start($, on, { files, clock: true })
-  for (let h = 0; h < 3; h++) await clock.advance(60 * 60 * 1000)
+  await clock.advance(30 * 60 * 1000) // past the default 25 min
   expect(await mode($)).toBe('idle')
   files[FILE] = withSettings('sleep = 1m')
   await $.command.run({ command: 'clawd', args: 'quotes' } as any)
@@ -401,4 +401,39 @@ test('a newer pose cuts the older one, which never comes back', async ($, on) =>
   expect(await spriteTool($)).toBe('Read')
   await clock.advance(1500) // Read's 2 s are up: back to plain, not to Bash
   expect(await spriteTool($)).toBe('')
+})
+
+test('/clawd shutup stops every bubble, /clawd talk brings them back', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.store(on)
+  on('tool.call', () => ({ result: { stdout: 'ok' } }))
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await clock.advance(500)
+  expect(await bubbleText($)).not.toBe('')
+  const off: any = await $.command.run({ command: 'clawd', args: 'shutup' } as any)
+  expect(off.text).toMatch(/quiet now/)
+  expect(await bubbleText($)).toBe('')
+  await clock.advance(60 * 1000)
+  expect(await bubbleText($)).toBe('')
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(await spriteTool($)).toBe('Bash') // still poses
+  expect(await bubbleText($)).toBe('')
+  await clock.advance(2100)
+  const back: any = await $.command.run({ command: 'clawd', args: 'talk' } as any)
+  expect(back.text).toMatch(/talking again/)
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(await bubbleText($)).toBe('Bash...')
+})
+
+test('/clawd shutup: no zZz while asleep, and it lasts into a new session', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.store(on)
+  await start($, on, { files: { [FILE]: DEFAULT_FILE.en(MAX) }, clock: true })
+  await $.command.run({ command: 'clawd', args: 'shutup' } as any)
+  await clock.advance(25 * 60 * 1000 + 500)
+  expect(await mode($)).toBe('sleep')
+  expect(await bubbleText($)).toBe('')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(1000)
+  expect(await bubbleText($)).toBe('')
 })

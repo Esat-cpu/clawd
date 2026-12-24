@@ -38,6 +38,8 @@ export type Strings = {
   command: string
   hidden: string
   shown: string
+  muted: string
+  talking: string
   paneOpen: string
   paneClosed: string
   quotesOk: (path: string, summary: string) => string
@@ -78,9 +80,11 @@ const EXPECTED: Record<Lang, Record<Expected, string>> = {
 
 export const STRINGS: Record<Lang, Strings> = {
   en: {
-    command: "Hide or show Clawd; '/clawd panel': side pane; '/clawd quotes': reload the quotes file; '/clawd lang-en' or '/clawd lang-tr': reset it to English or Turkish quotes",
+    command: "Hide or show Clawd; '/clawd panel': side pane; '/clawd shutup': no more speech bubbles; '/clawd talk': bubbles back; '/clawd quotes': reload the quotes file; '/clawd lang-en' or '/clawd lang-tr': reset it to English or Turkish quotes",
     hidden: 'Clawd is hiding. Type /clawd to bring him back.',
     shown: 'Clawd is back.',
+    muted: 'Clawd is quiet now. Type /clawd talk to let him speak again.',
+    talking: 'Clawd is talking again.',
     paneOpen: 'Clawd is in the side pane. Type /clawd panel again to close it.',
     paneClosed: 'Pane closed, Clawd is back beside the prompt.',
     quotesOk: (path, summary) => `Quotes file: ${path}\nReloaded: ${summary}.`,
@@ -103,9 +107,11 @@ export const STRINGS: Record<Lang, Strings> = {
       : `"${p.name}" should be ${EXPECTED.en[p.expected]}`,
   },
   tr: {
-    command: "Clawd'u gizle/göster; '/clawd panel': yan panel; '/clawd laflar': laf dosyasını yeniden okur; '/clawd lang-tr' ya da '/clawd lang-en': dosyayı Türkçe ya da İngilizce varsayılanlara döndürür",
+    command: "Clawd'u gizle/göster; '/clawd panel': yan panel; '/clawd shutup': balonları kapatır; '/clawd talk': balonları geri açar; '/clawd laflar': laf dosyasını yeniden okur; '/clawd lang-tr' ya da '/clawd lang-en': dosyayı Türkçe ya da İngilizce varsayılanlara döndürür",
     hidden: 'Clawd saklandı. Geri getirmek için /clawd',
     shown: 'Clawd geri geldi.',
+    muted: 'Clawd sustu. Tekrar konuşturmak için /clawd talk',
+    talking: 'Clawd yine konuşuyor.',
     paneOpen: 'Clawd panel halinde. Kapatmak için tekrar /clawd panel',
     paneClosed: 'Panel kapandı, Clawd yazı kutusunun yanına döndü.',
     quotesOk: (path, summary) => `Laf dosyası: ${path}\nLaflar yeniden okundu: ${summary}.`,

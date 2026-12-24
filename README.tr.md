@@ -35,6 +35,8 @@ Clawd, yazı kutusunun yanında Claude Code'un tam ekran düzeninde görünür. 
 
 - `/clawd`: Clawd'u gizler ya da geri getirir.
 - `/clawd panel`: Clawd'u yan panelde açar ya da paneli kapatır.
+- `/clawd shutup`: Bütün konuşma balonlarını kapatır; Clawd hareket etmeye ve poz vermeye devam eder. Yeni oturumlarda da geçerlidir.
+- `/clawd talk`: Balonları geri açar.
 - `/clawd laflar`: Laf dosyasını yeniden okur, yerini ve durumunu gösterir. (`/clawd quotes` da olur.)
 - `/clawd lang-tr` / `/clawd lang-en`: Sistemin dili ne olursa olsun laf dosyasını varsayılan Türkçe ya da İngilizce laflarla değiştirir. Önce şu anki dosyayı `clawd-quotes.txt.bak` olarak saklar.
 

@@ -35,6 +35,8 @@ Clawd shows up beside the prompt box in Claude Code's fullscreen layout. Don't s
 
 - `/clawd`: hides Clawd, or brings him back.
 - `/clawd panel`: moves Clawd into a side pane, or closes the pane.
+- `/clawd shutup`: turns off every speech bubble; Clawd still moves and poses. It lasts across sessions.
+- `/clawd talk`: turns the bubbles back on.
 - `/clawd quotes`: rereads the quotes file and shows where it is and whether it's OK.
 - `/clawd lang-en` / `/clawd lang-tr`: replaces the quotes file with the default English or Turkish quotes, whatever your system's language. The current file is saved as `clawd-quotes.txt.bak` first.
 

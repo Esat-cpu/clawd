@@ -4,6 +4,6 @@ export type Bubble = { text: string; until: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    clawd: { mood: Shaped<Mood>; tick: Shaped<number>; bubble: Shaped<Bubble | null>; hidden: Shaped<boolean>; panel: Shaped<boolean> }
+    clawd: { mood: Shaped<Mood>; tick: Shaped<number>; bubble: Shaped<Bubble | null>; hidden: Shaped<boolean>; muted: Shaped<boolean>; panel: Shaped<boolean> }
   }
 }
